@@ -63,8 +63,8 @@ ul{line-height:1.85;padding-left:22px}footer{color:var(--muted);text-align:cente
 </div></div>
 
 <div class="item" data-key="piano"><input type="checkbox" id="cb-piano"><div>
-<b>2. 練琴 30 分鐘</b><span class="tag">音樂 Music</span>
-<p>Piano practice, 30 minutes — scales, sight-reading, or a song you love. <a href="../music/index.html" target="_blank" rel="noopener">Music Index 音樂索引 →</a></p>
+<b>2. 音樂 30 分鐘（彈琴或／及唱歌）</b><span class="tag">音樂 Music</span>
+<p>Music, 30 minutes — piano and/or singing: scales, sight-reading, vocal practice, or a song you love. <a href="../music/index.html" target="_blank" rel="noopener">Music Index 音樂索引 →</a></p>
 </div></div>
 
 <div class="item" data-key="english"><input type="checkbox" id="cb-english"><div>
@@ -94,7 +94,7 @@ ul{line-height:1.85;padding-left:22px}footer{color:var(--muted);text-align:cente
 
 <div class="item" data-key="travel"><input type="checkbox" id="cb-travel"><div>
 <b>✈️ 今日是旅行模式 Travel mode</b><span class="tag">旅行 Travel</span>
-<p>旅行日子勾選此項：步行與陪伴家人便是當日系統，連續天數不會中斷。鋼琴、英文與 Finance 回家後再繼續，不需要補做。</p>
+<p>旅行日子勾選此項：步行與陪伴家人便是當日系統，連續天數不會中斷。音樂、英文與 Finance 回家後再繼續，不需要補做。</p>
 </div></div>
 
 <p><button class="ghost" id="resetToday" type="button">清除今日記錄 Reset today</button></p>
@@ -138,7 +138,7 @@ ul{line-height:1.85;padding-left:22px}footer{color:var(--muted);text-align:cente
 <p class="sub">忙碌、疲倦或外出日子，不需要放棄整天系統，改用最低版本，保持習慣不斷線。</p>
 <ul>
 <li>步行 10 分鐘，或在家伸展一項，約一分鐘。</li>
-<li>練琴 10 分鐘：彈一首喜歡的歌曲。</li>
+<li>音樂 10 分鐘：彈琴或唱一首喜歡的歌曲。</li>
 <li>英文 10 分鐘：朗讀一段文章。</li>
 <li>Finance 10 分鐘：看一課重點或檢視交易日誌。</li>
 <li>說話技巧 5 分鐘：錄音朗讀，再聆聽一次。</li>
@@ -154,7 +154,7 @@ ul{line-height:1.85;padding-left:22px}footer{color:var(--muted);text-align:cente
 <li>步行：遊覽本身通常已超過 6,000 步，記錄步數便可。</li>
 <li>伸展：睡前一項，約一分鐘，例如抱膝貼胸。</li>
 <li>英文與說話技巧：有興趣才做，例如朗讀一段或錄音一分鐘；沒有興趣便休息。</li>
-<li>鋼琴與 Finance：回家後再繼續，不需要旅行期間補做，也不需要回家後加倍。</li>
+<li>音樂與 Finance：回家後再繼續，不需要旅行期間補做，也不需要回家後加倍。</li>
 <li>在今日清單勾選「旅行模式」，連續天數會繼續計算，本週一覽會以 ✈️ 標示。</li>
 </ul>
 <p class="note">陪伴家人、好好遊覽、好好休息，本身就是旅行日子的完成。</p>
@@ -165,7 +165,7 @@ ul{line-height:1.85;padding-left:22px}footer{color:var(--muted);text-align:cente
 <ul>
 <li>本星期哪一項最容易堅持？哪一項最常跳過？原因是什麼？</li>
 <li>步數與運動量是否足夠？睡眠與精力如何？</li>
-<li>鋼琴、英文、Finance 各學到了什麼新東西？</li>
+<li>音樂、英文、Finance 各學到了什麼新東西？</li>
 <li>下星期只調整一件事，會調整什麼？</li>
 </ul>
 <p class="sub">回顧五分鐘便可。調整系統，不責備自己。</p>
@@ -181,7 +181,7 @@ ul{line-height:1.85;padding-left:22px}footer{color:var(--muted);text-align:cente
 (function(){
 "use strict";
 var KEYS=["move","piano","english","finance","speaking","daughter"];
-var LABELS={move:"運動步行",piano:"練琴",english:"英文",finance:"Finance",speaking:"說話技巧",daughter:"女兒學習遊戲"};
+var LABELS={move:"運動步行",piano:"音樂",english:"英文",finance:"Finance",speaking:"說話技巧",daughter:"女兒學習遊戲"};
 function fmt(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function load(){try{return JSON.parse(localStorage.getItem("michelle-daily-system")||"{}");}catch(e){return{};}}
 function save(data){try{localStorage.setItem("michelle-daily-system",JSON.stringify(data));}catch(e){}}
