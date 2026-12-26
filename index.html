@@ -319,13 +319,13 @@
           <a class="primary" href="https://www.youtube.com/@cellmindlab" target="_blank" rel="noopener">▶ Cell's Mind Lab · YouTube</a>
           <a href="https://cellcellpositivelife.blogspot.com/" target="_blank" rel="noopener">✎ 細胞看世界 · My Blog</a>
         </div>
-        <p class="lede">All <strong>60 pages</strong> gathered in Cell World — your own pages on AI, health, judgement and life first, then the study pages made with love for your daughters. Search, filter, and tap any page to open it.</p>
+        <p class="lede">All <strong>62 pages</strong> gathered in Cell World — your own pages on AI, health, judgement and life first, then the study pages made with love for your daughters. Search, filter, and tap any page to open it.</p>
         <div class="stats" aria-label="Collection summary">
-          <div class="stat"><b>60</b><span>pages in total</span></div>
-          <div class="stat"><b>19</b><span>Michelle's own</span></div>
+          <div class="stat"><b>62</b><span>pages in total</span></div>
+          <div class="stat"><b>21</b><span>Michelle's own</span></div>
           <div class="stat"><b>41</b><span>for my daughters</span></div>
           <div class="stat"><b>37</b><span>Google Sites</span></div>
-          <div class="stat"><b>23</b><span>saved pages</span></div>
+          <div class="stat"><b>25</b><span>saved pages</span></div>
         </div>
       </header>
 
@@ -336,7 +336,7 @@
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
             <input id="q" type="search" placeholder="Search titles — try “dictation”, “DSE”, “Stage Two”…" autocomplete="off" />
           </label>
-          <span class="count-note" id="countNote">60 pages</span>
+          <span class="count-note" id="countNote">62 pages</span>
         </div>
         <div class="seg" role="group" aria-label="Filter by whose pages">
           <button type="button" data-aud="all" aria-pressed="true">Everyone</button>
@@ -371,7 +371,8 @@
         music: { label: "Music 音樂", color: "var(--blue)", soft: "var(--blue-soft)" },
         finance: { label: "Finance 財經", color: "var(--terra)", soft: "var(--terra-soft)" },
         creative: { label: "Play & Life 遊戲與生活", color: "var(--blue)", soft: "var(--blue-soft)" },
-        future:  { label: "Family & Travel 家庭與旅行", color: "var(--terra)", soft: "var(--terra-soft)" }
+        future:  { label: "Family & Travel 家庭與旅行", color: "var(--terra)", soft: "var(--terra-soft)" },
+        socialscience: { label: "Social Science 社會科學", color: "var(--violet)", soft: "var(--violet-soft)" }
       };
 
       // aud: daughters | michelle · sub: subject key · type: site | file
@@ -449,13 +450,15 @@
         { t: "Speaking Skills 演說技巧", d: "Chinese and English speaking practice, daily routine, recording self-review and learning links (TED, YouTube, MasterClass, Disney+, Netflix) · 中英文演說練習、每日練習與學習連結", u: "speaking/index.html", aud: "michelle", sub: "thinking", type: "file" },
         { t: "Daily System 每日系統", d: "Daily checklist: exercise and 6,000 steps, piano, English, finance and speaking, plus free choices and rest · 每日五項固定練習、自由組合與休息，附打勾追蹤", u: "daily-system/index.html", aud: "michelle", sub: "healthlife", type: "file" },
         { t: "Finance 財經", d: "All financial pages and important financial links in one place · 所有財經頁面與重要財經連結", u: "finance/index.html", aud: "michelle", sub: "finance", type: "file" },
+        { t: "Psychology 心理學", d: "University learning plan · 48 lessons in beginner, intermediate and advanced stages, with theory, exercises, practice and AI voice reader · 大學學習計劃四十八課", u: "social-science/psychology/index.html", aud: "michelle", sub: "socialscience", type: "file" },
+        { t: "Sociology 社會學", d: "University learning plan · 48 lessons in beginner, intermediate and advanced stages, with theory, exercises, practice and AI voice reader · 大學學習計劃四十八課", u: "social-science/sociology/index.html", aud: "michelle", sub: "socialscience", type: "file" },
       ];
 
       var AUDIENCES = [
         { key: "michelle", who: "Her Own Shelf", title: "Michelle's own", sub: "Your own learning and life pages" },
         { key: "daughters", who: "The Study Library", title: "For my daughters", sub: "Study pages — school subjects, dictation revision and reading" }
       ];
-      var ORDER = { daughters: ["chinese", "english", "gs"], michelle: ["healthlife", "english", "music", "thinking", "finance", "ai", "future", "creative"] };
+      var ORDER = { daughters: ["chinese", "english", "gs"], michelle: ["healthlife", "english", "music", "thinking", "finance", "ai", "future", "socialscience", "creative"] };
 
       var state = { q: "", aud: "all", sub: "all" };
       var main = document.getElementById("main");
