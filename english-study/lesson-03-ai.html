@@ -13,14 +13,14 @@ nav a{color:#a45f7d;text-decoration:none;margin-right:14px}
 .ex{font-style:italic;color:#6b5a6b}
 .pronBtn{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:6px 14px;margin:2px 4px;border:1px solid #e8b7cd;border-radius:999px;background:#fdeef5;color:#a45f7d;font:600 .85rem "Segoe UI",Arial,"Noto Sans TC",sans-serif;cursor:pointer;vertical-align:middle;-webkit-tap-highlight-color:transparent;touch-action:manipulation}.pronBtn:hover{background:#fbdce9}.pronBtn:active{background:#f6c6da}.pronBtn.pronSpeaking{background:#d77da3;border-color:#d77da3;color:#fff}.vocab.pronSpeaking{background:#fdf2f7;border-radius:12px;padding-left:10px;padding-right:10px}
 .q{background:#fdf2f7;border-radius:14px;padding:16px 20px;margin:14px 0}
-footer{color:#776b78;font-size:.92rem;margin-top:34px;font-family:"Segoe UI",Arial,sans-serif}</style><!-- cellworld-pause-resume-v1 -->
+footer{color:#776b78;font-size:.92rem;margin-top:34px;font-family:"Segoe UI",Arial,sans-serif}</style><!-- cellworld-pause-resume-v2 -->
 <script>
-/* Cell World pause/resume-from-place v1: do not rely on native speechSynthesis.pause() (unreliable on iOS). */
+/* Cell World pause/resume-from-place v2 (continuity first: one utterance per paragraph; only very long text is split, at sentence boundaries into large chunks): do not rely on native speechSynthesis.pause() (unreliable on iOS). */
 (function(){
-  if(window.__cellWorldPauseResumeV1) return;
+  if(window.__cellWorldPauseResumeV2) return;
   var native = window.speechSynthesis;
   if(!native || typeof SpeechSynthesisUtterance==='undefined') return;
-  window.__cellWorldPauseResumeV1 = true;
+  window.__cellWorldPauseResumeV2 = true;
   var nativeSpeak = native.speak.bind(native);
   var nativeCancel = native.cancel.bind(native);
   var nativeGetVoices = native.getVoices ? native.getVoices.bind(native) : function(){return [];};
@@ -31,23 +31,38 @@ footer{color:#776b78;font-size:.92rem;margin-top:34px;font-family:"Segoe UI",Ari
   function chunkText(text){
     text=String(text||'');
     if(!text.trim()) return [{text:text,start:0,end:text.length}];
-    var maxLen=isCJK(text)?34:72, chunks=[], start=0, i=0;
-    while(start<text.length){
-      var end=Math.min(text.length,start+maxLen);
-      if(end<text.length){
-        var slice=text.slice(start,end), cut=-1;
-        var re=/[.!?。！？;；:：,，、…—\-\n]\s*/g, m;
-        while((m=re.exec(slice))!==null){ if(m.index>maxLen*0.35) cut=m.index+m[0].length; }
-        if(cut<0){
-          var sp=slice.lastIndexOf(' ');
-          if(sp>maxLen*0.45) cut=sp+1;
-        }
-        if(cut>0) end=start+cut;
+    /* v2 continuity: a normal paragraph is ONE utterance, exactly as before
+       the pause fix, so prosody never restarts mid-paragraph. Only very long
+       text is split, and then only at sentence boundaries into large chunks
+       (English ~800 chars, CJK ~320 chars). Clause punctuation is used only
+       when a single sentence alone exceeds the limit. */
+    var maxLen=isCJK(text)?320:800;
+    if(text.length<=maxLen) return [{text:text,start:0,end:text.length}];
+    var bounds=[], re=/[.!?。！？…]+["'”’）)]*\s+|\n+/g, m;
+    while((m=re.exec(text))!==null) bounds.push(m.index+m[0].length);
+    bounds.push(text.length);
+    var chunks=[], start=0, prev=0;
+    for(var i=0;i<bounds.length;i++){
+      var b=bounds[i];
+      if(b-start>maxLen && prev>start){
+        chunks.push({text:text.slice(start,prev),start:start,end:prev});
+        start=prev;
       }
-      chunks.push({text:text.slice(start,end),start:start,end:end});
-      start=end;
+      while(b-start>maxLen){
+        /* one sentence longer than the limit: cut at clause punctuation,
+           else at a space, else hard-cut */
+        var slice=text.slice(start,start+maxLen), cut=-1, cm;
+        var cre=/[;；:：,，、—]/g;
+        while((cm=cre.exec(slice))!==null){ if(cm.index>maxLen*0.5) cut=cm.index+1; }
+        if(cut<0){ var sp=slice.lastIndexOf(' '); if(sp>maxLen*0.5) cut=sp+1; }
+        if(cut<=0) cut=maxLen;
+        chunks.push({text:text.slice(start,start+cut),start:start,end:start+cut});
+        start+=cut;
+      }
+      prev=b;
     }
-    return chunks;
+    if(start<text.length) chunks.push({text:text.slice(start),start:start,end:text.length});
+    return chunks.length?chunks:[{text:text,start:0,end:text.length}];
   }
   function jobFromUtterance(u){
     return {u:u,text:String(u.text||''),lang:u.lang||'',voice:u.voice||null,rate:u.rate||1,pitch:u.pitch||1,volume:(u.volume==null?1:u.volume),
@@ -64,7 +79,7 @@ footer{color:#776b78;font-size:.92rem;margin-top:34px;font-family:"Segoe UI",Ari
       floatBtn.setAttribute('aria-label',paused?'繼續朗讀':'暫停朗讀');
     }
     var play=document.getElementById&&document.getElementById('aiPlay');
-    if(play && paused && /朗讀中/.test(play.textContent||'')) play.textContent='▶ 繼續';
+    if(play && paused && /朗讀中|讀緊/.test(play.textContent||'')) play.textContent='▶ 繼續';
   }
   function currentRateFromDom(fallback){
     var el=document.getElementById&&(document.getElementById('aiRate')||document.getElementById('rate'));
@@ -84,7 +99,7 @@ footer{color:#776b78;font-size:.92rem;margin-top:34px;font-family:"Segoe UI",Ari
     sub.rate=currentRateFromDom(job.rate); job.rate=sub.rate;
     sub.pitch=job.pitch; sub.volume=job.volume;
     var gen=++generation; job.gen=gen;
-    job.startedAt=Date.now(); job.boundaryOffset=job.offset; job.boundaryTime=job.startedAt;
+    job.startedAt=Date.now(); job.boundaryOffset=job.offset; job.boundaryTime=job.startedAt; var baseOffset=job.offset;
     sub.onstart=function(ev){
       if(gen!==generation || current!==job) return;
       if(!job.started){ job.started=true; if(job.u.onstart) try{job.u.onstart(ev);}catch(e){} }
@@ -92,7 +107,7 @@ footer{color:#776b78;font-size:.92rem;margin-top:34px;font-family:"Segoe UI",Ari
     sub.onboundary=function(ev){
       if(gen!==generation || current!==job || paused) return;
       if(typeof ev.charIndex==='number'){
-        job.offset=Math.min(chunk.text.length,job.offset+ev.charIndex);
+        job.offset=Math.min(chunk.text.length,baseOffset+ev.charIndex);
         job.boundaryOffset=job.offset; job.boundaryTime=Date.now();
         if(job.u.onboundary) try{job.u.onboundary({charIndex:chunk.start+job.offset,elapsedTime:ev.elapsedTime,name:ev.name});}catch(e){}
       }
@@ -133,7 +148,7 @@ footer{color:#776b78;font-size:.92rem;margin-top:34px;font-family:"Segoe UI",Ari
     var est=Math.floor((job.boundaryOffset||0)+elapsed*(job.rate||1)*cps);
     est=Math.max(job.boundaryOffset||0,Math.min(chunk.text.length,est));
     if(est> (job.boundaryOffset||0)){
-      if(isCJK(chunk.text)) est=Math.max(job.boundaryOffset||0,est-1);
+      if(isCJK(chunk.text)) est=Math.max(job.boundaryOffset||0,est-3);
       else {
         var sp=chunk.text.lastIndexOf(' ',Math.max(0,est-1));
         if(sp>=(job.boundaryOffset||0)) est=sp+1;
@@ -239,7 +254,6 @@ footer{color:#776b78;font-size:.92rem;margin-top:34px;font-family:"Segoe UI",Ari
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',setupControls);
   else setupControls();
 })();
-
 </script>
 </head><body><div class="wrap">
 <nav><a href="index.html">← English Study Index</a><a href="#vocab">Vocabulary</a><a href="#reflect">Reflective Questions</a><a href="#translation">中文翻譯</a></nav>
