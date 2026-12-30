@@ -1,0 +1,416 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Topic 20: The Ruler We Did Not Choose — Income, Labour and Human Worth — Michelle's English Study</title>
+<style>body{margin:0;font:17px/1.85 Georgia,"Times New Roman","Noto Serif TC",serif;color:#392f39;background:linear-gradient(#fff5f9,#fff 40%)}
+.wrap{max-width:860px;margin:auto;padding:30px 20px 190px}
+.kicker{color:#d77da3;font:700 .8rem "Segoe UI",Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+h1{color:#593e50;font-size:2.2rem;line-height:1.25;margin:.3em 0}h2{color:#a45f7d;font-size:1.45rem;margin-top:0}
+.cn{font-family:"Noto Sans TC","Segoe UI",sans-serif;color:#5a4a5a}
+.card{background:#fff;border:1px solid #eedde6;border-radius:18px;padding:22px 26px;margin:18px 0;box-shadow:0 4px 16px rgba(190,90,130,.08)}
+nav{position:sticky;top:0;background:rgba(255,245,249,.95);padding:10px 0;z-index:5;font:600 .9rem "Segoe UI",Arial,sans-serif}
+nav a{color:#a45f7d;text-decoration:none;margin-right:14px}
+.tag{display:inline-block;background:#fdeef5;color:#a45f7d;border-radius:999px;padding:2px 11px;font:700 .78rem "Segoe UI",Arial,sans-serif;margin:2px}
+.vocab{border-bottom:1px solid #f3e2ec;padding:12px 0}.vocab b{color:#a45f7d;font-size:1.1rem}
+.ex{font-style:italic;color:#6b5a6b}
+.pronBtn{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:6px 14px;margin:2px 4px;border:1px solid #e8b7cd;border-radius:999px;background:#fdeef5;color:#a45f7d;font:600 .85rem "Segoe UI",Arial,"Noto Sans TC",sans-serif;cursor:pointer;vertical-align:middle;-webkit-tap-highlight-color:transparent;touch-action:manipulation}.pronBtn:hover{background:#fbdce9}.pronBtn:active{background:#f6c6da}.pronBtn.pronSpeaking{background:#d77da3;border-color:#d77da3;color:#fff}.vocab.pronSpeaking{background:#fdf2f7;border-radius:12px;padding-left:10px;padding-right:10px}
+.q{background:#fdf2f7;border-radius:14px;padding:16px 20px;margin:14px 0}
+footer{color:#776b78;font-size:.92rem;margin-top:34px;font-family:"Segoe UI",Arial,sans-serif}</style><!-- cellworld-pause-resume-v1 -->
+<script>
+/* Cell World pause/resume-from-place v1: do not rely on native speechSynthesis.pause() (unreliable on iOS). */
+(function(){
+  if(window.__cellWorldPauseResumeV1) return;
+  var native = window.speechSynthesis;
+  if(!native || typeof SpeechSynthesisUtterance==='undefined') return;
+  window.__cellWorldPauseResumeV1 = true;
+  var nativeSpeak = native.speak.bind(native);
+  var nativeCancel = native.cancel.bind(native);
+  var nativeGetVoices = native.getVoices ? native.getVoices.bind(native) : function(){return [];};
+  var current=null, queue=[], paused=false, generation=0, candidate=null, suppressCandidate=false;
+  var floatBtn=null;
+
+  function isCJK(t){ return /[\u3400-\u9fff\uf900-\ufaff]/.test(t||''); }
+  function chunkText(text){
+    text=String(text||'');
+    if(!text.trim()) return [{text:text,start:0,end:text.length}];
+    var maxLen=isCJK(text)?34:72, chunks=[], start=0, i=0;
+    while(start<text.length){
+      var end=Math.min(text.length,start+maxLen);
+      if(end<text.length){
+        var slice=text.slice(start,end), cut=-1;
+        var re=/[.!?。！？;；:：,，、…—\-\n]\s*/g, m;
+        while((m=re.exec(slice))!==null){ if(m.index>maxLen*0.35) cut=m.index+m[0].length; }
+        if(cut<0){
+          var sp=slice.lastIndexOf(' ');
+          if(sp>maxLen*0.45) cut=sp+1;
+        }
+        if(cut>0) end=start+cut;
+      }
+      chunks.push({text:text.slice(start,end),start:start,end:end});
+      start=end;
+    }
+    return chunks;
+  }
+  function jobFromUtterance(u){
+    return {u:u,text:String(u.text||''),lang:u.lang||'',voice:u.voice||null,rate:u.rate||1,pitch:u.pitch||1,volume:(u.volume==null?1:u.volume),
+      chunks:chunkText(u.text||''),idx:0,offset:0,boundaryOffset:0,boundaryTime:0,startedAt:0,started:false,gen:0};
+  }
+  function sameJob(job,u){ return job && job.text===String(u.text||'') && (job.lang||'')===(u.lang||''); }
+  function updateControls(){
+    var label=paused?'▶ 繼續':'⏸ 暫停';
+    var p=document.getElementById&&document.getElementById('aiPause');
+    if(p){ p.textContent=label; p.setAttribute('aria-label',paused?'繼續朗讀':'暫停朗讀'); }
+    if(floatBtn){
+      floatBtn.textContent=label;
+      floatBtn.style.display=current?'block':'none';
+      floatBtn.setAttribute('aria-label',paused?'繼續朗讀':'暫停朗讀');
+    }
+    var play=document.getElementById&&document.getElementById('aiPlay');
+    if(play && paused && /朗讀中/.test(play.textContent||'')) play.textContent='▶ 繼續';
+  }
+  function currentRateFromDom(fallback){
+    var el=document.getElementById&&(document.getElementById('aiRate')||document.getElementById('rate'));
+    var v=el?parseFloat(el.value):NaN;
+    return (v>=0.5&&v<=1.5)?v:fallback;
+  }
+  function speakChunk(){
+    if(!current || paused) return;
+    while(current && current.idx<current.chunks.length && !current.chunks[current.idx].text.slice(current.offset).trim()){
+      current.idx++; current.offset=0; current.boundaryOffset=0;
+    }
+    if(!current || current.idx>=current.chunks.length){ finishJob(null); return; }
+    var job=current, chunk=job.chunks[job.idx];
+    var remaining=chunk.text.slice(job.offset);
+    var sub=new SpeechSynthesisUtterance(remaining);
+    sub.lang=job.lang; if(job.voice) sub.voice=job.voice;
+    sub.rate=currentRateFromDom(job.rate); job.rate=sub.rate;
+    sub.pitch=job.pitch; sub.volume=job.volume;
+    var gen=++generation; job.gen=gen;
+    job.startedAt=Date.now(); job.boundaryOffset=job.offset; job.boundaryTime=job.startedAt;
+    sub.onstart=function(ev){
+      if(gen!==generation || current!==job) return;
+      if(!job.started){ job.started=true; if(job.u.onstart) try{job.u.onstart(ev);}catch(e){} }
+    };
+    sub.onboundary=function(ev){
+      if(gen!==generation || current!==job || paused) return;
+      if(typeof ev.charIndex==='number'){
+        job.offset=Math.min(chunk.text.length,job.offset+ev.charIndex);
+        job.boundaryOffset=job.offset; job.boundaryTime=Date.now();
+        if(job.u.onboundary) try{job.u.onboundary({charIndex:chunk.start+job.offset,elapsedTime:ev.elapsedTime,name:ev.name});}catch(e){}
+      }
+    };
+    sub.onend=function(ev){
+      if(gen!==generation || current!==job || paused) return;
+      job.idx++; job.offset=0; job.boundaryOffset=0;
+      if(job.idx<job.chunks.length) speakChunk(); else finishJob(ev);
+    };
+    sub.onerror=function(ev){
+      if(gen!==generation || current!==job || paused) return;
+      if(ev && (ev.error==='canceled' || ev.error==='interrupted')) return;
+      job.idx++; job.offset=0; job.boundaryOffset=0;
+      if(job.idx<job.chunks.length) speakChunk();
+      else {
+        var cb=job.u.onerror; current=null; paused=false; updateControls();
+        if(cb) try{cb(ev);}catch(e){}
+        nextJob();
+      }
+    };
+    updateControls();
+    nativeSpeak(sub);
+  }
+  function finishJob(ev){
+    var job=current; current=null; paused=false; updateControls();
+    if(job && job.u.onend) try{job.u.onend(ev||{});}catch(e){}
+    nextJob();
+  }
+  function nextJob(){
+    if(current || !queue.length){ updateControls(); return; }
+    current=queue.shift(); paused=false; speakChunk();
+  }
+  function estimateOffset(job){
+    if(!job || job.idx>=job.chunks.length) return;
+    var chunk=job.chunks[job.idx];
+    var elapsed=Math.max(0,(Date.now()-(job.boundaryTime||job.startedAt||Date.now()))/1000);
+    var cps=isCJK(chunk.text)?4.2:13;
+    var est=Math.floor((job.boundaryOffset||0)+elapsed*(job.rate||1)*cps);
+    est=Math.max(job.boundaryOffset||0,Math.min(chunk.text.length,est));
+    if(est> (job.boundaryOffset||0)){
+      if(isCJK(chunk.text)) est=Math.max(job.boundaryOffset||0,est-1);
+      else {
+        var sp=chunk.text.lastIndexOf(' ',Math.max(0,est-1));
+        if(sp>=(job.boundaryOffset||0)) est=sp+1;
+      }
+    }
+    if(!isCJK(chunk.text) && est>0 && est<chunk.text.length && !/\s/.test(chunk.text[est-1]) && !/\s/.test(chunk.text[est])){
+      var sp2=chunk.text.lastIndexOf(' ',est-1); if(sp2>=0) est=sp2+1;
+    }
+    job.offset=est;
+  }
+  function doPause(){
+    if(!current || paused) return;
+    estimateOffset(current);
+    paused=true; generation++; /* invalidate pending onend/onerror from cancel */
+    try{nativeCancel();}catch(e){}
+    updateControls();
+  }
+  function doResume(){
+    if(!current || !paused) return;
+    paused=false; updateControls(); speakChunk();
+  }
+  function doCancel(){
+    if(current && !suppressCandidate){
+      estimateOffset(current);
+      candidate={job:current,expires:Date.now()+1500};
+    } else candidate=null;
+    suppressCandidate=false;
+    current=null; queue=[]; paused=false; generation++;
+    try{nativeCancel();}catch(e){}
+    updateControls();
+  }
+  function doSpeak(u){
+    if(!u) return;
+    /* Same sentence/paragraph requested again while speaking/paused (incl. speed-change restart):
+       keep the place instead of restarting from the beginning. */
+    if(current && sameJob(current,u)){
+      current.u=u; current.voice=u.voice||current.voice; current.rate=u.rate||current.rate;
+      current.pitch=u.pitch||current.pitch; current.volume=(u.volume==null?current.volume:u.volume);
+      if(!paused){ /* restart current chunk from estimated place at new settings */
+        estimateOffset(current); generation++; try{nativeCancel();}catch(e){} speakChunk();
+      }
+      updateControls(); return;
+    }
+    if(candidate && Date.now()<candidate.expires && sameJob(candidate.job,u)){
+      current=candidate.job; candidate=null;
+      current.u=u; current.voice=u.voice||current.voice; current.rate=u.rate||current.rate;
+      current.pitch=u.pitch||current.pitch; current.volume=(u.volume==null?current.volume:u.volume);
+      paused=false; speakChunk(); return;
+    }
+    candidate=null;
+    var job=jobFromUtterance(u);
+    if(current){ queue.push(job); updateControls(); return; }
+    current=job; paused=false; speakChunk();
+  }
+  var proxy={
+    speak:doSpeak,
+    cancel:doCancel,
+    pause:doPause,
+    resume:doResume,
+    getVoices:nativeGetVoices,
+    addEventListener:native.addEventListener?native.addEventListener.bind(native):function(){},
+    removeEventListener:native.removeEventListener?native.removeEventListener.bind(native):function(){},
+    dispatchEvent:native.dispatchEvent?native.dispatchEvent.bind(native):function(){return true;}
+  };
+  Object.defineProperties(proxy,{
+    speaking:{get:function(){return !!current;}},
+    paused:{get:function(){return !!current&&paused;}},
+    pending:{get:function(){return queue.length>0;}},
+    onvoiceschanged:{
+      get:function(){return native.onvoiceschanged;},
+      set:function(fn){native.onvoiceschanged=fn;}
+    }
+  });
+  try{
+    Object.defineProperty(window,'speechSynthesis',{value:proxy,configurable:true,writable:true});
+  }catch(e){
+    try{ native.speak=doSpeak; native.cancel=doCancel; native.pause=doPause; native.resume=doResume; }catch(e2){}
+  }
+  window.__cellWorldSpeech={pause:doPause,resume:doResume,state:function(){return {speaking:!!current,paused:paused,idx:current?current.idx:-1,offset:current?current.offset:0,text:current?current.text:''};}};
+
+  function setupControls(){
+    if(!document.getElementById('aiPause') && !floatBtn){
+      floatBtn=document.createElement('button');
+      floatBtn.type='button'; floatBtn.id='cellWorldPauseResume'; floatBtn.textContent='⏸ 暫停';
+      floatBtn.setAttribute('aria-label','暫停朗讀');
+      floatBtn.style.cssText='position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:99999;display:none;border:1px solid #f3b8cf;background:#fff0f6;color:#7a2b4d;border-radius:999px;padding:10px 16px;font-size:15px;font-weight:700;box-shadow:0 4px 16px rgba(160,70,110,.22);';
+      floatBtn.addEventListener('click',function(){ if(paused) doResume(); else doPause(); });
+      document.body.appendChild(floatBtn);
+    }
+    updateControls();
+  }
+  document.addEventListener('click',function(ev){
+    var t=ev.target;
+    var pauseBtn=t&&t.closest?t.closest('#aiPause'):null;
+    if(pauseBtn){
+      ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+      if(paused) doResume(); else doPause();
+      return;
+    }
+    var stopBtn=t&&t.closest?t.closest('#aiStop,[id*="Stop"],[id*="stop"]'):null;
+    if(stopBtn) suppressCandidate=true;
+  },true);
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',setupControls);
+  else setupControls();
+})();
+
+</script>
+</head>
+<body><div class="wrap">
+
+<nav><a href="index.html">← English Study Index</a><a href="#vocab">Vocabulary</a><a href="#reflect">Reflective Questions</a><a href="#translation">中文翻譯</a></nav>
+<p class="kicker">Topic 20 · Sociology · 社會學</p>
+<h1>Topic 20: The Ruler We Did Not Choose — Income, Labour and Human Worth</h1>
+<p class="meta"><span class="tag">CEFR C2</span><span class="tag">About 1100 words</span><span class="tag">35 Vocabulary</span><span class="tag">AI Voice: UK / US</span><span class="tag">中文翻譯 at the end</span></p>
+<div class="card"><h2>The Ruler Clara Did Not Choose</h2><p>Clara is a fictional character, but her question is common. For almost twenty years, she quietly measured her partner, Daniel, by his income. She worked in an office and received promotions, titles and a salary that rose in respectable steps. Daniel repaired machines in a hospital, carried heavy equipment, cleaned what others avoided and stayed calm when frightened patients needed help. At home, his companionship was steady rather than theatrical: he listened, cooked, repaired broken hinges and noticed when Clara was exhausted before she admitted it herself. Yet when friends discussed houses, investments and impressive jobs, Clara felt a familiar embarrassment. Daniel earned less, so some part of her treated him as less. His care had no invoice. His manual skill produced no status. One evening, watching him help an elderly neighbour carry shopping up four flights of stairs, Clara asked a disturbing question: had she really chosen this ruler, or had society placed it in her hand? The question did not erase her frustration. Bills still arrived, retirement still had to be planned, and she still wished that effort were rewarded more predictably. But it changed the object of her anger. Perhaps she was not only disappointed in Daniel. Perhaps she was disappointed in a world that had taught her to feel ashamed of a decent life unless it could be displayed as advancement.</p></div>
+<div class="card"><h2>A Norm Learns to Speak in Her Voice</h2><p>Every society teaches a norm: a man should earn more, a successful adult should climb, and a low-paid worker must somehow have failed. Children absorb these lessons from family remarks, school rankings, advertisements and casual jokes long before they can examine them. Sociologists call this internalisation. A rule outside us becomes a voice inside us, until obedience feels like personal taste. Each institution reinforces the lesson. Schools reward examination performance, employers reward credentials, banks reward documented income, and social media rewards visible consumption. Together they create a default definition of success. Clara had not simply invented her disappointment. She had been trained to notice salary before kindness, title before reliability and public achievement before private contribution. That does not make her judgement innocent, but it makes it intelligible. The first step in escaping a social script is recognising that the script exists. Once seen, it can be argued with. A person can ask who benefits from the definition, whose work disappears inside it, and whether the same standard would be applied to a mother, a nurse, a farmer or a friend whose loyalty had quietly saved a family from collapse.</p></div>
+<div class="card"><h2>What the Market Actually Rewards</h2><p>The market is often mistaken for a moral court, but it does not pay people according to effort, necessity or worth. It rewards scarcity, ownership, credentials, networks, risk and leverage: the ability to make one decision affect thousands of customers or millions of units of money. A financier may gain more in an afternoon of speculation than a cleaner earns in a year, not because the financier is necessarily wiser or more deserving, but because capital multiplies the consequences of each move. By contrast, essential labour is frequently cheap precisely because many people can be forced to compete for it. Cleaners, carers, porters, delivery workers and repairers keep cities alive, yet their bargaining power is weak. Low pay therefore tells us a great deal about power and replaceability, but very little about human value. If essential workers stopped for one week, the people who call them unskilled would discover how skilled dependence can be.</p></div>
+<div class="card"><h2>The Children the Examination Could Not See</h2><p>The same ruler appears early in life. One child is academic, speaks in the style teachers reward and learns quickly how examinations work. Another is practical, patient with machines, gifted with frightened animals or able to calm a room, but restless under timed tests. Society calls the first child bright and may label the second as slow, although the test has measured only a narrow range of abilities. This is where cultural capital matters: some children arrive at school already familiar with the language, books, confidence and manners that the institution values. Meritocracy promises that talent and effort will rise, yet the race begins from unequal starting points. Privilege can disguise itself as personal merit, while disadvantage can be renamed laziness. Inequality then produces shame. Those placed near the bottom may accept the verdict and police themselves, a condition sometimes called false consciousness. They are not foolish; accepting the story can hurt less than believing that the whole system is unfair and still having to survive inside it. This is why slogans about hard work can wound twice. They promise dignity, then imply that anyone without money or credentials simply did not try. The child who was good with hands grows into the adult who apologises for a job that other people depend upon, as if usefulness required forgiveness.</p></div>
+<div class="card"><h2>Invisible Labour Is Still Labour</h2><p>Clara began to list what Daniel actually contributed. He maintained equipment on which strangers depended, absorbed other people&#x27;s emergencies, carried physical burdens and offered the unglamorous care that makes ordinary life possible. This invisible labour had been present all along; she had simply lacked a category for it. Still, recognising contribution does not require us to romanticise low pay or pretend that money is unimportant. Rent, medicine, food and security are real. A partner who refuses responsibility, avoids work without reason or leaves every burden to the other person cannot hide behind the language of invisible value. Reciprocity and fairness still matter. The question is not whether income counts. It does. The question is whether income should count as the whole person. Empathy widens the evidence; judgement then weighs that evidence honestly instead of allowing one number to silence every other fact.</p></div>
+<div class="card"><h2>Choosing Which Rulers to Keep</h2><p>This is the sociological imagination at work: Clara&#x27;s private embarrassment was also a public issue, produced by norms about gender, class, education and success. Seeing the system did not magically solve her household budget or turn Daniel into a high earner. It did something quieter and more durable. It separated three questions that society had glued together: How much money does this person earn? How much does this person contribute? How much is this person worth? The answers need not be identical. Clara could still discuss ambition, security and fairness with Daniel. She could still want a better income for both of them. But she no longer had to confuse a payslip with a soul. A mature society would reward essential work more fairly and teach children that intelligence has many forms. Until then, each of us can begin by inspecting the rulers we inherited. Some deserve to be kept. Others should be put down, not because money does not matter, but because human worth was never meant to be measured by money alone.</p></div>
+<div class="card" id="vocab"><h2>Vocabulary</h2>
+<div class="vocab"><b>fictional</b> <button type="button" class="pronBtn pronWord" data-say="fictional" aria-label="Listen to the word fictional 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — invented for a story, not real<br><span class="ex">Example: The fictional town in the novel felt strangely familiar.</span> <button type="button" class="pronBtn pronExample" data-say="The fictional town in the novel felt strangely familiar." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：虛構的</span></div>
+<div class="vocab"><b>income</b> <button type="button" class="pronBtn pronWord" data-say="income" aria-label="Listen to the word income 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — money received from work or investment<br><span class="ex">Example: A stable income can reduce fear about the future.</span> <button type="button" class="pronBtn pronExample" data-say="A stable income can reduce fear about the future." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：收入</span></div>
+<div class="vocab"><b>companionship</b> <button type="button" class="pronBtn pronWord" data-say="companionship" aria-label="Listen to the word companionship 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the comfort of being with another person<br><span class="ex">Example: Companionship is quiet, but it can hold a life together.</span> <button type="button" class="pronBtn pronExample" data-say="Companionship is quiet, but it can hold a life together." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：陪伴；相伴</span></div>
+<div class="vocab"><b>care</b> <button type="button" class="pronBtn pronWord" data-say="care" aria-label="Listen to the word care 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — help and attention given to someone who needs it<br><span class="ex">Example: Care is work, even when nobody pays for it.</span> <button type="button" class="pronBtn pronExample" data-say="Care is work, even when nobody pays for it." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：照顧；關懷</span></div>
+<div class="vocab"><b>manual</b> <button type="button" class="pronBtn pronWord" data-say="manual" aria-label="Listen to the word manual 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — done with the hands or body<br><span class="ex">Example: Manual skill requires judgement as well as strength.</span> <button type="button" class="pronBtn pronExample" data-say="Manual skill requires judgement as well as strength." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：體力的；手工的</span></div>
+<div class="vocab"><b>status</b> <button type="button" class="pronBtn pronWord" data-say="status" aria-label="Listen to the word status 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — social position or respect in the eyes of others<br><span class="ex">Example: Status can rise while character remains unchanged.</span> <button type="button" class="pronBtn pronExample" data-say="Status can rise while character remains unchanged." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：地位；身分</span></div>
+<div class="vocab"><b>ruler</b> <button type="button" class="pronBtn pronWord" data-say="ruler" aria-label="Listen to the word ruler 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — here, a standard used to measure people<br><span class="ex">Example: She questioned the ruler by which she judged success.</span> <button type="button" class="pronBtn pronExample" data-say="She questioned the ruler by which she judged success." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：尺；衡量標準</span></div>
+<div class="vocab"><b>norm</b> <button type="button" class="pronBtn pronWord" data-say="norm" aria-label="Listen to the word norm 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a usual or expected pattern of behaviour<br><span class="ex">Example: The norm told him that asking for help was weakness.</span> <button type="button" class="pronBtn pronExample" data-say="The norm told him that asking for help was weakness." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：規範；常規</span></div>
+<div class="vocab"><b>internalisation</b> <button type="button" class="pronBtn pronWord" data-say="internalisation" aria-label="Listen to the word internalisation 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the process by which social rules become inner beliefs<br><span class="ex">Example: Internalisation makes an external rule feel like personal taste.</span> <button type="button" class="pronBtn pronExample" data-say="Internalisation makes an external rule feel like personal taste." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：內化</span></div>
+<div class="vocab"><b>institution</b> <button type="button" class="pronBtn pronWord" data-say="institution" aria-label="Listen to the word institution 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — an established organisation or social system<br><span class="ex">Example: Every institution teaches people what counts as success.</span> <button type="button" class="pronBtn pronExample" data-say="Every institution teaches people what counts as success." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：機構；制度</span></div>
+<div class="vocab"><b>credential</b> <button type="button" class="pronBtn pronWord" data-say="credential" aria-label="Listen to the word credential 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a qualification that proves training or achievement<br><span class="ex">Example: A credential can open a door before ability is tested.</span> <button type="button" class="pronBtn pronExample" data-say="A credential can open a door before ability is tested." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：資格證明；證書</span></div>
+<div class="vocab"><b>default</b> <button type="button" class="pronBtn pronWord" data-say="default" aria-label="Listen to the word default 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the standard path followed when no choice is made<br><span class="ex">Example: The default definition of success is rarely questioned.</span> <button type="button" class="pronBtn pronExample" data-say="The default definition of success is rarely questioned." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：預設；默認模式</span></div>
+<div class="vocab"><b>contribution</b> <button type="button" class="pronBtn pronWord" data-say="contribution" aria-label="Listen to the word contribution 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — something useful that a person gives or does<br><span class="ex">Example: His contribution was reliability rather than fame.</span> <button type="button" class="pronBtn pronExample" data-say="His contribution was reliability rather than fame." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：貢獻</span></div>
+<div class="vocab"><b>scarcity</b> <button type="button" class="pronBtn pronWord" data-say="scarcity" aria-label="Listen to the word scarcity 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a situation in which something is rare or limited<br><span class="ex">Example: Scarcity increases price, but not necessarily value.</span> <button type="button" class="pronBtn pronExample" data-say="Scarcity increases price, but not necessarily value." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：稀缺</span></div>
+<div class="vocab"><b>leverage</b> <button type="button" class="pronBtn pronWord" data-say="leverage" aria-label="Listen to the word leverage 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — power to produce a large effect from a small action<br><span class="ex">Example: Leverage allows one decision to affect millions of people.</span> <button type="button" class="pronBtn pronExample" data-say="Leverage allows one decision to affect millions of people." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：槓桿；放大作用的力量</span></div>
+<div class="vocab"><b>speculation</b> <button type="button" class="pronBtn pronWord" data-say="speculation" aria-label="Listen to the word speculation 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — risky buying or selling in hope of profit<br><span class="ex">Example: Speculation can create wealth without producing anything useful.</span> <button type="button" class="pronBtn pronExample" data-say="Speculation can create wealth without producing anything useful." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：投機</span></div>
+<div class="vocab"><b>essential</b> <button type="button" class="pronBtn pronWord" data-say="essential" aria-label="Listen to the word essential 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — necessary and very important<br><span class="ex">Example: Essential workers keep a city alive.</span> <button type="button" class="pronBtn pronExample" data-say="Essential workers keep a city alive." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：必不可少的；重要的</span></div>
+<div class="vocab"><b>bargaining power</b> <button type="button" class="pronBtn pronWord" data-say="bargaining power" aria-label="Listen to the word bargaining power 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the ability to influence pay or conditions<br><span class="ex">Example: Workers with little bargaining power are easily replaced.</span> <button type="button" class="pronBtn pronExample" data-say="Workers with little bargaining power are easily replaced." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：議價能力</span></div>
+<div class="vocab"><b>worth</b> <button type="button" class="pronBtn pronWord" data-say="worth" aria-label="Listen to the word worth 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the value of a person or thing<br><span class="ex">Example: Human worth cannot be read from a payslip.</span> <button type="button" class="pronBtn pronExample" data-say="Human worth cannot be read from a payslip." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：價值</span></div>
+<div class="vocab"><b>academic</b> <button type="button" class="pronBtn pronWord" data-say="academic" aria-label="Listen to the word academic 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — connected with study and examinations<br><span class="ex">Example: An academic child may still struggle with practical tasks.</span> <button type="button" class="pronBtn pronExample" data-say="An academic child may still struggle with practical tasks." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：學術的；擅長讀書的</span></div>
+<div class="vocab"><b>practical</b> <button type="button" class="pronBtn pronWord" data-say="practical" aria-label="Listen to the word practical 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — good at doing useful things in real situations<br><span class="ex">Example: Practical intelligence appears when something breaks.</span> <button type="button" class="pronBtn pronExample" data-say="Practical intelligence appears when something breaks." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：實際的；實作能力強的</span></div>
+<div class="vocab"><b>label</b> <button type="button" class="pronBtn pronWord" data-say="label" aria-label="Listen to the word label 聆聽單字">🔊 Listen 聆聽</button> <i>(verb)</i> — to describe someone with a fixed category<br><span class="ex">Example: Schools should not label a child too early.</span> <button type="button" class="pronBtn pronExample" data-say="Schools should not label a child too early." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：標籤；歸類</span></div>
+<div class="vocab"><b>cultural capital</b> <button type="button" class="pronBtn pronWord" data-say="cultural capital" aria-label="Listen to the word cultural capital 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — knowledge, language and manners valued by institutions<br><span class="ex">Example: Cultural capital can look like natural talent.</span> <button type="button" class="pronBtn pronExample" data-say="Cultural capital can look like natural talent." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：文化資本</span></div>
+<div class="vocab"><b>meritocracy</b> <button type="button" class="pronBtn pronWord" data-say="meritocracy" aria-label="Listen to the word meritocracy 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a system said to reward talent and effort<br><span class="ex">Example: Meritocracy is fair only if starting points are fair.</span> <button type="button" class="pronBtn pronExample" data-say="Meritocracy is fair only if starting points are fair." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：唯才是舉制度</span></div>
+<div class="vocab"><b>privilege</b> <button type="button" class="pronBtn pronWord" data-say="privilege" aria-label="Listen to the word privilege 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — an advantage given by birth or position<br><span class="ex">Example: Privilege often disguises itself as merit.</span> <button type="button" class="pronBtn pronExample" data-say="Privilege often disguises itself as merit." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：特權；先天優勢</span></div>
+<div class="vocab"><b>inequality</b> <button type="button" class="pronBtn pronWord" data-say="inequality" aria-label="Listen to the word inequality 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — an unfair difference in resources or opportunity<br><span class="ex">Example: Inequality begins long before the examination hall.</span> <button type="button" class="pronBtn pronExample" data-say="Inequality begins long before the examination hall." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：不平等</span></div>
+<div class="vocab"><b>shame</b> <button type="button" class="pronBtn pronWord" data-say="shame" aria-label="Listen to the word shame 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a painful feeling of being inadequate or exposed<br><span class="ex">Example: Shame can make people accept an unfair verdict.</span> <button type="button" class="pronBtn pronExample" data-say="Shame can make people accept an unfair verdict." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：羞恥；羞愧</span></div>
+<div class="vocab"><b>false consciousness</b> <button type="button" class="pronBtn pronWord" data-say="false consciousness" aria-label="Listen to the word false consciousness 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — accepting beliefs that protect an unfair system<br><span class="ex">Example: False consciousness turns structural unfairness into self-blame.</span> <button type="button" class="pronBtn pronExample" data-say="False consciousness turns structural unfairness into self-blame." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：虛假意識</span></div>
+<div class="vocab"><b>invisible labour</b> <button type="button" class="pronBtn pronWord" data-say="invisible labour" aria-label="Listen to the word invisible labour 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — useful work that is unpaid or unrecognised<br><span class="ex">Example: Invisible labour supports families every day.</span> <button type="button" class="pronBtn pronExample" data-say="Invisible labour supports families every day." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：隱形勞動；未被看見的勞動</span></div>
+<div class="vocab"><b>romanticise</b> <button type="button" class="pronBtn pronWord" data-say="romanticise" aria-label="Listen to the word romanticise 聆聽單字">🔊 Listen 聆聽</button> <i>(verb)</i> — to make something seem better or nobler than it is<br><span class="ex">Example: We should not romanticise poverty or exhaustion.</span> <button type="button" class="pronBtn pronExample" data-say="We should not romanticise poverty or exhaustion." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：浪漫化；美化</span></div>
+<div class="vocab"><b>reciprocity</b> <button type="button" class="pronBtn pronWord" data-say="reciprocity" aria-label="Listen to the word reciprocity 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — mutual giving and responsibility between people<br><span class="ex">Example: Reciprocity means burdens are shared, not silently transferred.</span> <button type="button" class="pronBtn pronExample" data-say="Reciprocity means burdens are shared, not silently transferred." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：互惠；互相承擔</span></div>
+<div class="vocab"><b>fairness</b> <button type="button" class="pronBtn pronWord" data-say="fairness" aria-label="Listen to the word fairness 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — treatment that is just and reasonable<br><span class="ex">Example: Fairness requires evidence, not only sympathy.</span> <button type="button" class="pronBtn pronExample" data-say="Fairness requires evidence, not only sympathy." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：公平</span></div>
+<div class="vocab"><b>responsibility</b> <button type="button" class="pronBtn pronWord" data-say="responsibility" aria-label="Listen to the word responsibility 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a duty to act or take care of something<br><span class="ex">Example: Responsibility cannot be replaced by good intentions.</span> <button type="button" class="pronBtn pronExample" data-say="Responsibility cannot be replaced by good intentions." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：責任</span></div>
+<div class="vocab"><b>empathy</b> <button type="button" class="pronBtn pronWord" data-say="empathy" aria-label="Listen to the word empathy 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the ability to understand another person&#x27;s experience<br><span class="ex">Example: Empathy widens the evidence before judgement begins.</span> <button type="button" class="pronBtn pronExample" data-say="Empathy widens the evidence before judgement begins." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：同理心</span></div>
+<div class="vocab"><b>sociological imagination</b> <button type="button" class="pronBtn pronWord" data-say="sociological imagination" aria-label="Listen to the word sociological imagination 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the ability to connect personal troubles with public issues<br><span class="ex">Example: The sociological imagination reveals the system behind a private feeling.</span> <button type="button" class="pronBtn pronExample" data-say="The sociological imagination reveals the system behind a private feeling." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：社會學想像力</span></div>
+</div><div class="card" id="reflect"><h2>Reflective Questions</h2>
+<div class="q"><p><b>1. Why did Clara feel embarrassed about Daniel?</b></p><p><b>Suggested answer:</b> She had internalised a social norm that treated income and status as measures of worth. Daniel&#x27;s care, reliability and manual skill were real, but they had no salary or title attached, so she had learned not to count them.</p></div>
+<div class="q"><p><b>2. What does the market actually reward?</b></p><p><b>Suggested answer:</b> It rewards scarcity, credentials, ownership, networks, risk and leverage. It does not reliably reward effort, necessity or moral worth, which is why essential labour can remain badly paid.</p></div>
+<div class="q"><p><b>3. How does cultural capital affect meritocracy?</b></p><p><b>Suggested answer:</b> Some children enter school already familiar with the language, books and manners institutions value. Their advantage can look like pure talent, while other children&#x27;s practical abilities are labelled as failure.</p></div>
+<div class="q"><p><b>4. What is false consciousness in the passage?</b></p><p><b>Suggested answer:</b> It is the acceptance of beliefs that protect an unfair system. People near the bottom may blame themselves and accept the verdict because that can hurt less than recognising structural unfairness.</p></div>
+<div class="q"><p><b>5. Why should invisible labour not be romanticised?</b></p><p><b>Suggested answer:</b> Recognising care and manual work does not make low pay just or money unimportant. Rent, medicine and security are real, and reciprocity, fairness and responsibility still matter in relationships.</p></div>
+<div class="q"><p><b>6. What three questions does Clara learn to separate?</b></p><p><b>Suggested answer:</b> How much money does a person earn, how much does the person contribute, and how much is the person worth? The passage argues that these answers need not be identical.</p></div>
+</div><div class="card" id="translation"><h2 class="cn">中文翻譯</h2>
+<h3 class="cn">克拉拉未曾選擇的那把尺</h3><p class="cn">克拉拉是虛構人物，但她的問題十分普遍。將近二十年來，她一直暗暗以收入衡量伴侶丹尼爾。她在辦公室工作，得到晉升、職銜，以及逐步上升、看似體面的薪金。丹尼爾在醫院修理機器、搬運沉重設備、清潔別人避之則吉的地方，並在受驚的病人需要幫助時保持冷靜。在家中，他的陪伴穩定而不張揚：他聆聽、烹飪、修理損壞的門鉸，並在克拉拉承認疲憊之前，先察覺她的疲憊。然而，當朋友談論房屋、投資和令人羨慕的工作時，克拉拉便感到熟悉的尷尬。丹尼爾收入較低，於是她內心某部分把他視為較低等。他的照顧沒有發票，他的手工技能沒有帶來地位。一天晚上，她看見他幫助一位年長鄰居把購物用品搬上四層樓梯，於是提出一個令人不安的問題：這把尺真的是她自己選擇的，還是社會把它放進了她的手？這個問題並沒有消除她的挫折。帳單仍然到來，退休仍然需要計劃，她仍然希望努力能得到更可預測的回報。但它改變了她憤怒的對象。也許她不只是對丹尼爾失望。也許她對一個世界失望，因為這個世界教她為體面生活感到羞恥，除非這種生活能展示為晉升。</p>
+<h3 class="cn">規範學會以她的聲音說話</h3><p class="cn">每個社會都教授一種規範：男人應該賺得更多，成功的成年人應該向上爬，低薪工人必定在某方面失敗了。兒童在能夠檢視這些教訓之前，早已從家人的言論、學校排名、廣告和隨意笑話中吸收它們。社會學家稱之為內化。外在規則變成內在聲音，直至服從感覺像個人品味。每個機構都強化這項教訓。學校獎勵考試表現，僱主獎勵資格證明，銀行獎勵有文件證明的收入，社交媒體獎勵可見的消費。它們共同創造一種預設的成功定義。克拉拉並非單靠自己發明了失望。她一直被訓練成先注意薪金而非善良，先注意職銜而非可靠，先注意公共成就而非私人貢獻。這並不使她的判斷無辜，卻使它可以理解。逃離社會劇本的第一步，是認識劇本的存在。一旦看見它，人便可以與它爭辯。人可以問，誰從這個定義中得益，誰的工作在其中消失，以及同一標準會否應用於母親、護士、農民，或一位以忠誠默默拯救家庭免於崩潰的朋友。</p>
+<h3 class="cn">市場真正獎勵甚麼</h3><p class="cn">市場常被誤認為道德法庭，但它並不按努力、必要性或價值支付報酬。它獎勵稀缺、擁有權、資格證明、人脈、風險和槓桿，即一個決定能影響成千上萬名顧客或數以百萬計金錢的能力。金融從業者可能在一下午投機中賺得比清潔工一年更多，並非因為他必然更明智或更值得，而是因為資本放大了每次行動的後果。相反，必不可少的勞動往往廉價，正因為許多人被迫競逐這些工作。清潔工、照顧者、搬運工、送貨員和維修員維持城市運作，但他們的議價能力薄弱。因此，低薪能告訴我們許多關於權力與可替代性的事，卻很少告訴我們人的價值。如果必不可少的工人停工一星期，那些稱他們沒有技能的人，便會發現依賴本身可以多麼有技能。</p>
+<h3 class="cn">考試看不見的孩子</h3><p class="cn">同一把尺很早便出現在人生中。一個孩子擅長學術，說話方式受教師獎勵，並迅速學會考試如何運作。另一個孩子實作能力強，對機器有耐性，擅長安撫受驚的動物或令整個房間平靜，卻在限時測驗下坐立不安。社會稱第一個孩子聰明，並可能把第二個孩子標籤為遲緩，雖然測驗只量度了狹窄的能力範圍。這正是文化資本重要的原因：有些兒童入學時，已經熟悉機構重視的語言、書籍、自信和禮儀。唯才是舉承諾才華與努力會上升，但競賽的起點並不平等。特權可以偽裝成個人功績，劣勢則可被改稱為懶惰。不平等繼而製造羞恥。被置於接近底層的人可能接受裁決並自我監管，這種狀態有時稱為虛假意識。他們並不愚蠢；接受這個故事，可能比相信整個制度不公平、卻仍須在其中生存，來得較少痛苦。這就是關於努力工作的口號可以造成雙重傷害的原因。它們承諾尊嚴，然後暗示任何沒有金錢或資格證明的人只是沒有努力。那個擅長動手的孩子，長大後成為為一份別人依賴的工作道歉的成年人，彷彿有用本身需要被原諒。</p>
+<h3 class="cn">隱形勞動仍然是勞動</h3><p class="cn">克拉拉開始列出丹尼爾真正的貢獻。他維護陌生人所依賴的設備，承受別人的緊急情況，承擔體力負擔，並提供使日常生活成為可能、毫不光鮮的照顧。這種隱形勞動一直存在；她只是缺乏一個類別去理解它。然而，承認貢獻並不要求我們浪漫化低薪，或假裝金錢不重要。租金、藥物、食物和安全都是真實的。一個拒絕承擔責任、無故逃避工作，或把所有負擔留給另一方的人，不能躲在隱形價值的語言之後。互惠與公平仍然重要。問題不在收入是否重要；它確實重要。問題在收入應否被視為整個人。同理心擴闊證據；判斷力繼而誠實衡量證據，而不是讓一個數字壓倒其他所有事實。</p>
+<h3 class="cn">選擇保留哪些尺</h3><p class="cn">這正是社會學想像力在運作：克拉拉私人的尷尬同時也是公共議題，由關於性別、階級、教育與成功的規範所造成。看見制度並沒有神奇地解決她的家庭預算，也沒有把丹尼爾變成高收入者。它做了更安靜、更持久的事：把社會黏合在一起的三個問題分開——這個人賺多少錢？這個人貢獻多少？這個人有多少價值？三個答案不必相同。克拉拉仍然可以與丹尼爾討論抱負、安全與公平。她仍然可以希望兩人收入更好。但她再也不必把薪金單誤認為靈魂。成熟的社會會更公平地獎勵必不可少的工作，並教導兒童智慧有許多形式。在此之前，我們每個人都可以先檢視自己繼承的尺。有些值得保留，有些應該放下，不是因為金錢不重要，而是因為人的價值從來不應只以金錢量度。</p>
+</div><footer>Michelle's English Study 🌸 Topic 20: The Ruler We Did Not Choose — Income, Labour and Human Worth · Read · Listen · Reflect · Grow<br>Private use only 只供私人使用</footer></div><!-- AI VOICE READER -->
+<style>
+#aiVoiceBar{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:9999;display:flex;gap:6px;align-items:center;background:#fff;border:1.5px solid #f0c9da;border-radius:22px;padding:8px 10px;box-shadow:0 8px 28px rgba(190,90,130,.28);font:600 13px "Segoe UI",Arial,"Noto Sans TC",sans-serif;color:#593e50;max-width:97vw;flex-wrap:wrap;justify-content:center}
+#aiVoiceBar button{border:0;background:#fdeef5;color:#a45f7d;border-radius:999px;padding:6px 11px;font:inherit;cursor:pointer;min-height:36px}
+#aiVoiceBar button.on{background:#d77da3;color:#fff}
+#aiVoiceBar select{border:1px solid #f0c9da;border-radius:999px;padding:5px 7px;font:inherit;color:#593e50;background:#fff;max-width:150px;min-height:36px}
+#aiVoiceBar .lbl{color:#a45f7d}
+#aiVoiceBar .grp{display:inline-flex;gap:4px;align-items:center}
+#aiVoiceBar input[type=range]{width:110px;accent-color:#d77da3}
+#aiRateVal{min-width:44px;text-align:center;color:#a45f7d}
+.aiReading{background:#fdeef5!important;border-radius:8px;box-shadow:0 0 0 6px #fdeef5}
+.aiTap{cursor:pointer}
+</style>
+<div id="aiVoiceBar" role="region" aria-label="AI voice reader">
+<span class="lbl">🎧 AI朗讀（點按任何一段即由該段開始）</span>
+<span class="grp"><button type="button" data-accent="en-GB">🇬🇧 UK</button><select id="voiceGB" aria-label="UK voice 英式語音"></select><button type="button" data-preview="en-GB">試聽</button></span>
+<span class="grp"><button type="button" data-accent="en-US">🇺🇸 US</button><select id="voiceUS" aria-label="US voice 美式語音"></select><button type="button" data-preview="en-US">試聽</button></span>
+<button type="button" id="aiPlay">▶ 朗讀</button>
+<button type="button" id="aiPause" aria-label="Pause 暫停">⏸</button>
+<button type="button" id="aiStop" aria-label="Stop 停止">⏹</button>
+<span class="grp"><label for="aiRate">速度</label><button type="button" id="aiRateDown" aria-label="降低朗讀速度">−</button><input type="range" id="aiRate" min="0.50" max="1.50" step="0.05" value="0.85" aria-label="朗讀速度"><button type="button" id="aiRateUp" aria-label="提高朗讀速度">＋</button><output id="aiRateVal" for="aiRate">0.85×</output></span>
+</div>
+<script>
+(function(){
+var bar=document.getElementById('aiVoiceBar');
+var sels={'en-GB':document.getElementById('voiceGB'),'en-US':document.getElementById('voiceUS')};
+var accent='en-GB';
+try{var savedAccent=localStorage.getItem('aiAccent-englishStudy');if(savedAccent==='en-GB'||savedAccent==='en-US')accent=savedAccent;}catch(e){}
+var rateInput=document.getElementById('aiRate'),rateVal=document.getElementById('aiRateVal');
+try{var savedRate=parseFloat(localStorage.getItem('aiVoiceRate-englishStudy'));if(savedRate>=0.5&&savedRate<=1.5)rateInput.value=savedRate;}catch(e){}
+function rate(){return parseFloat(rateInput.value);}
+function showRate(){rateVal.textContent=rate().toFixed(2)+'×';}
+showRate();
+function voicesFor(l){var vs=speechSynthesis.getVoices();
+var out=vs.filter(function(v){return (v.lang||'').toLowerCase().indexOf(l.toLowerCase())===0;});
+if(!out.length)out=vs.filter(function(v){return (v.lang||'').toLowerCase().indexOf('en')===0;});
+return out;}
+function fillVoices(){['en-GB','en-US'].forEach(function(l){var sel=sels[l],vs=voicesFor(l);sel.innerHTML='';
+if(!vs.length){var o=document.createElement('option');o.textContent='（沒有此語音）';sel.appendChild(o);return;}
+vs.forEach(function(v){var o=document.createElement('option');o.value=v.name;o.textContent=v.name.replace(/Microsoft |Google |Apple /g,'')+(v.default?' ★':'');sel.appendChild(o);});
+try{var saved=localStorage.getItem('aiVoice-'+l);if(saved&&vs.some(function(v){return v.name===saved;}))sel.value=saved;}catch(e){}});}
+function pickVoice(l){var vs=speechSynthesis.getVoices(),name=sels[l].value;
+for(var i=0;i<vs.length;i++){if(vs[i].name===name)return vs[i];}
+var f=voicesFor(l);return f.length?f[0]:null;}
+['en-GB','en-US'].forEach(function(l){sels[l].onchange=function(){try{localStorage.setItem('aiVoice-'+l,sels[l].value);}catch(e){}};});
+function setAccent(l){accent=l;try{localStorage.setItem('aiAccent-englishStudy',l);}catch(e){}
+bar.querySelectorAll('button[data-accent]').forEach(function(b){b.classList.toggle('on',b.dataset.accent===l);});}
+bar.querySelectorAll('button[data-accent]').forEach(function(b){b.onclick=function(){setAccent(b.dataset.accent);};});
+setAccent(accent);
+var playing=false,readEls=[],readPos=0,token=0,pronToken=0;
+function clearHi(){document.querySelectorAll('.aiReading').forEach(function(e){e.classList.remove('aiReading');});}
+function clearPronHi(){document.querySelectorAll('.pronSpeaking').forEach(function(e){e.classList.remove('pronSpeaking');});}
+function setPlayLabel(){document.getElementById('aiPlay').textContent=playing?'🔊 朗讀中':'▶ 朗讀';}
+function speak(text,l,onDone){var u=new SpeechSynthesisUtterance(text);u.lang=l;
+var v=pickVoice(l);if(v)u.voice=v;u.rate=rate();
+if(onDone){u.onend=onDone;u.onerror=onDone;}
+speechSynthesis.speak(u);return u;}
+bar.querySelectorAll('button[data-preview]').forEach(function(b){b.onclick=function(){
+if(!('speechSynthesis' in window)){alert('This browser does not support voice reading.');return;}
+setAccent(b.dataset.preview);playing=false;token++;speechSynthesis.cancel();clearHi();clearPronHi();setPlayLabel();
+var sample=b.dataset.preview==='en-GB'?'Hello Michelle, this is a British voice.':'Hello Michelle, this is an American voice.';
+speak(sample,b.dataset.preview,null);};});
+function collectEls(){readEls=[];
+document.querySelectorAll('h1,h2,p').forEach(function(e){
+if(bar.contains(e))return;
+if(e.classList&&(e.classList.contains('cn')||e.classList.contains('meta')||e.classList.contains('kicker')))return;
+var t=(e.innerText||'').trim();if(!t)return;
+e.classList.add('aiTap');readEls.push(e);});}
+function speakEl(){if(readPos>=readEls.length){playing=false;clearHi();setPlayLabel();return;}
+var el=readEls[readPos],my=++token;
+clearHi();el.classList.add('aiReading');
+el.scrollIntoView({block:'center',behavior:'smooth'});
+speak((el.innerText||'').trim(),accent,function(){if(my!==token||!playing)return;readPos++;speakEl();});}
+function startFrom(el){collectEls();var i=readEls.indexOf(el);if(i<0)return;
+speechSynthesis.cancel();clearPronHi();readPos=i;playing=true;setPlayLabel();speakEl();}
+document.addEventListener('click',function(ev){
+if(ev.target.closest('button,select,input,a'))return;
+var el=ev.target.closest('h1,h2,p');
+if(!el||bar.contains(el))return;startFrom(el);});
+document.getElementById('aiPlay').onclick=function(){
+if(!('speechSynthesis' in window)){alert('This browser does not support voice reading.');return;}
+if(speechSynthesis.paused){speechSynthesis.resume();playing=true;setPlayLabel();return;}
+collectEls();if(readPos>=readEls.length)readPos=0;
+speechSynthesis.cancel();clearPronHi();playing=true;setPlayLabel();speakEl();};
+document.getElementById('aiPause').onclick=function(){if(speechSynthesis.speaking&&!speechSynthesis.paused)speechSynthesis.pause();};
+document.getElementById('aiStop').onclick=function(){playing=false;token++;pronToken++;speechSynthesis.cancel();readPos=0;clearHi();clearPronHi();setPlayLabel();};
+var rateTimer=null;
+function applyRate(value){value=Math.max(0.5,Math.min(1.5,Math.round(value*20)/20));
+rateInput.value=value;showRate();
+try{localStorage.setItem('aiVoiceRate-englishStudy',String(value));}catch(e){}
+if(playing&&!speechSynthesis.paused){clearTimeout(rateTimer);
+rateTimer=setTimeout(function(){if(!playing)return;token++;speechSynthesis.cancel();speakEl();},250);}}
+rateInput.addEventListener('input',function(){applyRate(rate());});
+document.getElementById('aiRateDown').onclick=function(){applyRate(rate()-0.05);};
+document.getElementById('aiRateUp').onclick=function(){applyRate(rate()+0.05);};
+document.querySelectorAll('.pronBtn').forEach(function(btn){
+btn.addEventListener('click',function(ev){
+ev.preventDefault();ev.stopPropagation();
+if(!('speechSynthesis' in window)){alert('This browser does not support voice reading.');return;}
+var text=btn.getAttribute('data-say')||'';if(!text)return;
+playing=false;token++;speechSynthesis.cancel();clearHi();clearPronHi();setPlayLabel();
+var my=++pronToken,box=btn.closest('.vocab');
+btn.classList.add('pronSpeaking');if(box)box.classList.add('pronSpeaking');
+speak(text,accent,function(){if(my===pronToken)clearPronHi();});
+});});
+if('speechSynthesis' in window){fillVoices();speechSynthesis.onvoiceschanged=fillVoices;collectEls();}
+})();
+</script>
+<!-- /AI VOICE READER -->
+</body></html>
