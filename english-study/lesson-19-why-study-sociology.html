@@ -1,0 +1,415 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Topic 19: Why Study Sociology? — Seeing the System Behind a Life — Michelle's English Study</title>
+<style>body{margin:0;font:17px/1.85 Georgia,"Times New Roman","Noto Serif TC",serif;color:#392f39;background:linear-gradient(#fff5f9,#fff 40%)}
+.wrap{max-width:860px;margin:auto;padding:30px 20px 190px}
+.kicker{color:#d77da3;font:700 .8rem "Segoe UI",Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+h1{color:#593e50;font-size:2.2rem;line-height:1.25;margin:.3em 0}h2{color:#a45f7d;font-size:1.45rem;margin-top:0}
+.cn{font-family:"Noto Sans TC","Segoe UI",sans-serif;color:#5a4a5a}
+.card{background:#fff;border:1px solid #eedde6;border-radius:18px;padding:22px 26px;margin:18px 0;box-shadow:0 4px 16px rgba(190,90,130,.08)}
+nav{position:sticky;top:0;background:rgba(255,245,249,.95);padding:10px 0;z-index:5;font:600 .9rem "Segoe UI",Arial,sans-serif}
+nav a{color:#a45f7d;text-decoration:none;margin-right:14px}
+.tag{display:inline-block;background:#fdeef5;color:#a45f7d;border-radius:999px;padding:2px 11px;font:700 .78rem "Segoe UI",Arial,sans-serif;margin:2px}
+.vocab{border-bottom:1px solid #f3e2ec;padding:12px 0}.vocab b{color:#a45f7d;font-size:1.1rem}
+.ex{font-style:italic;color:#6b5a6b}
+.pronBtn{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:6px 14px;margin:2px 4px;border:1px solid #e8b7cd;border-radius:999px;background:#fdeef5;color:#a45f7d;font:600 .85rem "Segoe UI",Arial,"Noto Sans TC",sans-serif;cursor:pointer;vertical-align:middle;-webkit-tap-highlight-color:transparent;touch-action:manipulation}.pronBtn:hover{background:#fbdce9}.pronBtn:active{background:#f6c6da}.pronBtn.pronSpeaking{background:#d77da3;border-color:#d77da3;color:#fff}.vocab.pronSpeaking{background:#fdf2f7;border-radius:12px;padding-left:10px;padding-right:10px}
+.q{background:#fdf2f7;border-radius:14px;padding:16px 20px;margin:14px 0}
+footer{color:#776b78;font-size:.92rem;margin-top:34px;font-family:"Segoe UI",Arial,sans-serif}</style><!-- cellworld-pause-resume-v1 -->
+<script>
+/* Cell World pause/resume-from-place v1: do not rely on native speechSynthesis.pause() (unreliable on iOS). */
+(function(){
+  if(window.__cellWorldPauseResumeV1) return;
+  var native = window.speechSynthesis;
+  if(!native || typeof SpeechSynthesisUtterance==='undefined') return;
+  window.__cellWorldPauseResumeV1 = true;
+  var nativeSpeak = native.speak.bind(native);
+  var nativeCancel = native.cancel.bind(native);
+  var nativeGetVoices = native.getVoices ? native.getVoices.bind(native) : function(){return [];};
+  var current=null, queue=[], paused=false, generation=0, candidate=null, suppressCandidate=false;
+  var floatBtn=null;
+
+  function isCJK(t){ return /[\u3400-\u9fff\uf900-\ufaff]/.test(t||''); }
+  function chunkText(text){
+    text=String(text||'');
+    if(!text.trim()) return [{text:text,start:0,end:text.length}];
+    var maxLen=isCJK(text)?34:72, chunks=[], start=0, i=0;
+    while(start<text.length){
+      var end=Math.min(text.length,start+maxLen);
+      if(end<text.length){
+        var slice=text.slice(start,end), cut=-1;
+        var re=/[.!?。！？;；:：,，、…—\-\n]\s*/g, m;
+        while((m=re.exec(slice))!==null){ if(m.index>maxLen*0.35) cut=m.index+m[0].length; }
+        if(cut<0){
+          var sp=slice.lastIndexOf(' ');
+          if(sp>maxLen*0.45) cut=sp+1;
+        }
+        if(cut>0) end=start+cut;
+      }
+      chunks.push({text:text.slice(start,end),start:start,end:end});
+      start=end;
+    }
+    return chunks;
+  }
+  function jobFromUtterance(u){
+    return {u:u,text:String(u.text||''),lang:u.lang||'',voice:u.voice||null,rate:u.rate||1,pitch:u.pitch||1,volume:(u.volume==null?1:u.volume),
+      chunks:chunkText(u.text||''),idx:0,offset:0,boundaryOffset:0,boundaryTime:0,startedAt:0,started:false,gen:0};
+  }
+  function sameJob(job,u){ return job && job.text===String(u.text||'') && (job.lang||'')===(u.lang||''); }
+  function updateControls(){
+    var label=paused?'▶ 繼續':'⏸ 暫停';
+    var p=document.getElementById&&document.getElementById('aiPause');
+    if(p){ p.textContent=label; p.setAttribute('aria-label',paused?'繼續朗讀':'暫停朗讀'); }
+    if(floatBtn){
+      floatBtn.textContent=label;
+      floatBtn.style.display=current?'block':'none';
+      floatBtn.setAttribute('aria-label',paused?'繼續朗讀':'暫停朗讀');
+    }
+    var play=document.getElementById&&document.getElementById('aiPlay');
+    if(play && paused && /朗讀中/.test(play.textContent||'')) play.textContent='▶ 繼續';
+  }
+  function currentRateFromDom(fallback){
+    var el=document.getElementById&&(document.getElementById('aiRate')||document.getElementById('rate'));
+    var v=el?parseFloat(el.value):NaN;
+    return (v>=0.5&&v<=1.5)?v:fallback;
+  }
+  function speakChunk(){
+    if(!current || paused) return;
+    while(current && current.idx<current.chunks.length && !current.chunks[current.idx].text.slice(current.offset).trim()){
+      current.idx++; current.offset=0; current.boundaryOffset=0;
+    }
+    if(!current || current.idx>=current.chunks.length){ finishJob(null); return; }
+    var job=current, chunk=job.chunks[job.idx];
+    var remaining=chunk.text.slice(job.offset);
+    var sub=new SpeechSynthesisUtterance(remaining);
+    sub.lang=job.lang; if(job.voice) sub.voice=job.voice;
+    sub.rate=currentRateFromDom(job.rate); job.rate=sub.rate;
+    sub.pitch=job.pitch; sub.volume=job.volume;
+    var gen=++generation; job.gen=gen;
+    job.startedAt=Date.now(); job.boundaryOffset=job.offset; job.boundaryTime=job.startedAt;
+    sub.onstart=function(ev){
+      if(gen!==generation || current!==job) return;
+      if(!job.started){ job.started=true; if(job.u.onstart) try{job.u.onstart(ev);}catch(e){} }
+    };
+    sub.onboundary=function(ev){
+      if(gen!==generation || current!==job || paused) return;
+      if(typeof ev.charIndex==='number'){
+        job.offset=Math.min(chunk.text.length,job.offset+ev.charIndex);
+        job.boundaryOffset=job.offset; job.boundaryTime=Date.now();
+        if(job.u.onboundary) try{job.u.onboundary({charIndex:chunk.start+job.offset,elapsedTime:ev.elapsedTime,name:ev.name});}catch(e){}
+      }
+    };
+    sub.onend=function(ev){
+      if(gen!==generation || current!==job || paused) return;
+      job.idx++; job.offset=0; job.boundaryOffset=0;
+      if(job.idx<job.chunks.length) speakChunk(); else finishJob(ev);
+    };
+    sub.onerror=function(ev){
+      if(gen!==generation || current!==job || paused) return;
+      if(ev && (ev.error==='canceled' || ev.error==='interrupted')) return;
+      job.idx++; job.offset=0; job.boundaryOffset=0;
+      if(job.idx<job.chunks.length) speakChunk();
+      else {
+        var cb=job.u.onerror; current=null; paused=false; updateControls();
+        if(cb) try{cb(ev);}catch(e){}
+        nextJob();
+      }
+    };
+    updateControls();
+    nativeSpeak(sub);
+  }
+  function finishJob(ev){
+    var job=current; current=null; paused=false; updateControls();
+    if(job && job.u.onend) try{job.u.onend(ev||{});}catch(e){}
+    nextJob();
+  }
+  function nextJob(){
+    if(current || !queue.length){ updateControls(); return; }
+    current=queue.shift(); paused=false; speakChunk();
+  }
+  function estimateOffset(job){
+    if(!job || job.idx>=job.chunks.length) return;
+    var chunk=job.chunks[job.idx];
+    var elapsed=Math.max(0,(Date.now()-(job.boundaryTime||job.startedAt||Date.now()))/1000);
+    var cps=isCJK(chunk.text)?4.2:13;
+    var est=Math.floor((job.boundaryOffset||0)+elapsed*(job.rate||1)*cps);
+    est=Math.max(job.boundaryOffset||0,Math.min(chunk.text.length,est));
+    if(est> (job.boundaryOffset||0)){
+      if(isCJK(chunk.text)) est=Math.max(job.boundaryOffset||0,est-1);
+      else {
+        var sp=chunk.text.lastIndexOf(' ',Math.max(0,est-1));
+        if(sp>=(job.boundaryOffset||0)) est=sp+1;
+      }
+    }
+    if(!isCJK(chunk.text) && est>0 && est<chunk.text.length && !/\s/.test(chunk.text[est-1]) && !/\s/.test(chunk.text[est])){
+      var sp2=chunk.text.lastIndexOf(' ',est-1); if(sp2>=0) est=sp2+1;
+    }
+    job.offset=est;
+  }
+  function doPause(){
+    if(!current || paused) return;
+    estimateOffset(current);
+    paused=true; generation++; /* invalidate pending onend/onerror from cancel */
+    try{nativeCancel();}catch(e){}
+    updateControls();
+  }
+  function doResume(){
+    if(!current || !paused) return;
+    paused=false; updateControls(); speakChunk();
+  }
+  function doCancel(){
+    if(current && !suppressCandidate){
+      estimateOffset(current);
+      candidate={job:current,expires:Date.now()+1500};
+    } else candidate=null;
+    suppressCandidate=false;
+    current=null; queue=[]; paused=false; generation++;
+    try{nativeCancel();}catch(e){}
+    updateControls();
+  }
+  function doSpeak(u){
+    if(!u) return;
+    /* Same sentence/paragraph requested again while speaking/paused (incl. speed-change restart):
+       keep the place instead of restarting from the beginning. */
+    if(current && sameJob(current,u)){
+      current.u=u; current.voice=u.voice||current.voice; current.rate=u.rate||current.rate;
+      current.pitch=u.pitch||current.pitch; current.volume=(u.volume==null?current.volume:u.volume);
+      if(!paused){ /* restart current chunk from estimated place at new settings */
+        estimateOffset(current); generation++; try{nativeCancel();}catch(e){} speakChunk();
+      }
+      updateControls(); return;
+    }
+    if(candidate && Date.now()<candidate.expires && sameJob(candidate.job,u)){
+      current=candidate.job; candidate=null;
+      current.u=u; current.voice=u.voice||current.voice; current.rate=u.rate||current.rate;
+      current.pitch=u.pitch||current.pitch; current.volume=(u.volume==null?current.volume:u.volume);
+      paused=false; speakChunk(); return;
+    }
+    candidate=null;
+    var job=jobFromUtterance(u);
+    if(current){ queue.push(job); updateControls(); return; }
+    current=job; paused=false; speakChunk();
+  }
+  var proxy={
+    speak:doSpeak,
+    cancel:doCancel,
+    pause:doPause,
+    resume:doResume,
+    getVoices:nativeGetVoices,
+    addEventListener:native.addEventListener?native.addEventListener.bind(native):function(){},
+    removeEventListener:native.removeEventListener?native.removeEventListener.bind(native):function(){},
+    dispatchEvent:native.dispatchEvent?native.dispatchEvent.bind(native):function(){return true;}
+  };
+  Object.defineProperties(proxy,{
+    speaking:{get:function(){return !!current;}},
+    paused:{get:function(){return !!current&&paused;}},
+    pending:{get:function(){return queue.length>0;}},
+    onvoiceschanged:{
+      get:function(){return native.onvoiceschanged;},
+      set:function(fn){native.onvoiceschanged=fn;}
+    }
+  });
+  try{
+    Object.defineProperty(window,'speechSynthesis',{value:proxy,configurable:true,writable:true});
+  }catch(e){
+    try{ native.speak=doSpeak; native.cancel=doCancel; native.pause=doPause; native.resume=doResume; }catch(e2){}
+  }
+  window.__cellWorldSpeech={pause:doPause,resume:doResume,state:function(){return {speaking:!!current,paused:paused,idx:current?current.idx:-1,offset:current?current.offset:0,text:current?current.text:''};}};
+
+  function setupControls(){
+    if(!document.getElementById('aiPause') && !floatBtn){
+      floatBtn=document.createElement('button');
+      floatBtn.type='button'; floatBtn.id='cellWorldPauseResume'; floatBtn.textContent='⏸ 暫停';
+      floatBtn.setAttribute('aria-label','暫停朗讀');
+      floatBtn.style.cssText='position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:99999;display:none;border:1px solid #f3b8cf;background:#fff0f6;color:#7a2b4d;border-radius:999px;padding:10px 16px;font-size:15px;font-weight:700;box-shadow:0 4px 16px rgba(160,70,110,.22);';
+      floatBtn.addEventListener('click',function(){ if(paused) doResume(); else doPause(); });
+      document.body.appendChild(floatBtn);
+    }
+    updateControls();
+  }
+  document.addEventListener('click',function(ev){
+    var t=ev.target;
+    var pauseBtn=t&&t.closest?t.closest('#aiPause'):null;
+    if(pauseBtn){
+      ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+      if(paused) doResume(); else doPause();
+      return;
+    }
+    var stopBtn=t&&t.closest?t.closest('#aiStop,[id*="Stop"],[id*="stop"]'):null;
+    if(stopBtn) suppressCandidate=true;
+  },true);
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',setupControls);
+  else setupControls();
+})();
+
+</script>
+</head>
+<body><div class="wrap">
+<nav><a href="index.html">← English Study Index</a><a href="#vocab">Vocabulary</a><a href="#reflect">Reflective Questions</a><a href="#translation">中文翻譯</a></nav>
+<p class="kicker">Topic 19 · Sociology · 社會學</p>
+<h1>Topic 19: Why Study Sociology? — Seeing the System Behind a Life</h1>
+<p class="meta"><span class="tag">CEFR C1</span><span class="tag">About 1000 words</span><span class="tag">30 Vocabulary</span><span class="tag">AI Voice: UK / US</span><span class="tag">中文翻譯 at the end</span></p>
+<div class="card"><h2>A Question at the Bookshop</h2><p>A student picks up a sociology book in a bookshop and asks a practical question: “If I study this, what skill will I actually get?” It is a fair question. Sociology will not teach her to repair an engine, write software, perform surgery or play the piano. A degree in sociology alone does not guarantee a job, and pretending otherwise would be dishonest. Yet the question contains a hidden assumption: that education is useful only when it produces a narrow technical skill. Some subjects train the hand. Others train the eye. Sociology trains the eye to notice the system behind ordinary life: why people queue, compete, marry, obey, protest, feel ashamed or call one life successful and another a failure. That way of seeing does not replace practical ability, but it can change how every practical ability is used. A nurse with sociological insight may notice why patients miss appointments. A shop owner may understand why a neighbourhood trusts one brand and ignores another. A citizen may ask whether a policy solves a problem or merely moves it to a less visible group.</p></div>
+<div class="card"><h2>What Sociology Looks At</h2><p>Sociology is the study of society: how people live together, form groups and create rules that feel natural. An institution such as a family, school, hospital, market or government organises behaviour long before an individual makes a choice. A norm tells us what is expected, while a role tells us how a parent, teacher, employee or patient should act. Through socialisation, children absorb language, manners, ambitions and fears from family, peers, media and religion. Culture gives these patterns meaning; status ranks them; identity tells a person where she belongs. Power decides whose rules become law, whose work is respected and whose voice is heard. Inequality appears when money, education, gender, race, age or place give people unequal chances. Sociology asks not only, “What did this person do?” but also, “What kind of world made this action likely?” It also studies social change: how technology, migration, war, education and new ideas alter family life, work and authority over time. A smartphone is a device, but it is also a new institution in miniature, carrying school, market, newspaper, camera and peer group in one pocket.</p></div>
+<div class="card"><h2>Three Old Lenses</h2><p>Three early thinkers still provide useful lenses. Émile Durkheim argued that society is more than a collection of individuals. Shared beliefs and rituals create solidarity, the feeling that “we” exist, while rapid change can weaken belonging and leave people without clear guidance. Max Weber asked how people interpret their actions. He studied bureaucracy, where offices, files and rules can make administration fairer, but also cold and difficult to challenge. Karl Marx focused on class, property and conflict. He warned that those who own productive assets may shape laws and ideas in their own favour, while workers can feel alienation when their labour and its product do not belong to them. None of these lenses explains everything. Used together, they remind us to examine belonging, meaning and power before blaming or praising an individual too quickly.</p></div>
+<div class="card"><h2>The Honest Problem: No Automatic Skill</h2><p>The weakness of sociology is real. Some writing hides simple ideas behind jargon. Some students learn to criticise every institution but cannot design a budget, interview a client, analyse data or finish a practical project. A theory can become ideology when it is treated as a team badge rather than a tool for inquiry. Sociology also predicts human behaviour less precisely than physics predicts falling objects, because people interpret rules, resist them and change them. Employers therefore ask a reasonable question: “What can you do on Monday morning?” If the answer is only, “I understand society,” the qualification may not be enough. Research methods matter. A useful sociologist should read evidence, understand statistics, recognise bias in a sample, and distinguish correlation from causation. Without those abilities, insight can become confident storytelling. The answer is not to abandon sociology, but to make it disciplined: define terms clearly, compare groups fairly, listen to people who disagree, and admit what the data cannot show. A lens is useful only when it is clean.</p></div>
+<div class="card"><h2>The Sociological Imagination at Work</h2><p>The point of sociology is what C. Wright Mills called the sociological imagination: connecting a personal trouble with a public issue. One unemployed graduate may have made poor choices, but thousands of unemployed graduates suggest an education system, labour market or economic change that needs examination. One exhausted mother may need better time management, yet her exhaustion may also reveal housing costs, school competition, gender expectations and a lack of childcare. This imagination improves judgement. A teacher sees that a “lazy” student may be caring for siblings. A manager notices an incentive that rewards silence rather than honesty. An investor asks how crowds, status and fear move prices. A parent questions a default script instead of forcing a child to repeat it. Empathy also grows, because other people’s behaviour begins to look less mysterious and less morally simple. It also protects us from two opposite errors: blaming individuals for structural problems, and blaming “society” so generally that nobody remains responsible for anything. Good sociology keeps both agency and structure in view.</p></div>
+<div class="card"><h2>Pair the Lens with a Tool</h2><p>Sociology becomes most useful when paired with another skill. With teaching, it helps explain classrooms and families. With business, it reveals customers, organisations and workplace culture. With data analysis, it asks whether numbers measure what they claim to measure. With writing, it turns private confusion into public understanding. With public service, it shows how a policy may help one group while burdening another. Even in investing, it warns that markets are human crowds, not only equations. So, what is the point of studying sociology if it is not itself a complete skill? The point is to avoid living blindly inside systems we did not design. It teaches us to ask who benefits, who pays, which rule is natural, which rule was made, and what could be changed. A tool helps us act. Sociology helps us decide where, why and for whom to act. That is not everything, but it is far from nothing.</p></div>
+<div class="card" id="vocab"><h2>Vocabulary</h2>
+<div class="vocab"><b>sociology</b> <button type="button" class="pronBtn pronWord" data-say="sociology" aria-label="Listen to the word sociology 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the study of society and social behaviour<br><span class="ex">Example: Sociology helps us question rules that seem natural.</span> <button type="button" class="pronBtn pronExample" data-say="Sociology helps us question rules that seem natural." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：社會學</span></div>
+<div class="vocab"><b>society</b> <button type="button" class="pronBtn pronWord" data-say="society" aria-label="Listen to the word society 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — people living together in an organised community<br><span class="ex">Example: Every society creates expectations about success.</span> <button type="button" class="pronBtn pronExample" data-say="Every society creates expectations about success." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：社會</span></div>
+<div class="vocab"><b>institution</b> <button type="button" class="pronBtn pronWord" data-say="institution" aria-label="Listen to the word institution 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — an established organisation or system in society<br><span class="ex">Example: A school is an institution that shapes childhood.</span> <button type="button" class="pronBtn pronExample" data-say="A school is an institution that shapes childhood." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：機構；制度</span></div>
+<div class="vocab"><b>norm</b> <button type="button" class="pronBtn pronWord" data-say="norm" aria-label="Listen to the word norm 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a usual or expected way of behaving<br><span class="ex">Example: Queueing is a social norm in many places.</span> <button type="button" class="pronBtn pronExample" data-say="Queueing is a social norm in many places." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：規範；常規</span></div>
+<div class="vocab"><b>role</b> <button type="button" class="pronBtn pronWord" data-say="role" aria-label="Listen to the word role 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the expected behaviour of a person in a position<br><span class="ex">Example: The role of a teacher includes care and discipline.</span> <button type="button" class="pronBtn pronExample" data-say="The role of a teacher includes care and discipline." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：角色</span></div>
+<div class="vocab"><b>socialisation</b> <button type="button" class="pronBtn pronWord" data-say="socialisation" aria-label="Listen to the word socialisation 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the process of learning how to behave in society<br><span class="ex">Example: Socialisation begins in the family.</span> <button type="button" class="pronBtn pronExample" data-say="Socialisation begins in the family." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：社會化</span></div>
+<div class="vocab"><b>culture</b> <button type="button" class="pronBtn pronWord" data-say="culture" aria-label="Listen to the word culture 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — shared beliefs, customs, values and ways of life<br><span class="ex">Example: Culture influences what people call a good life.</span> <button type="button" class="pronBtn pronExample" data-say="Culture influences what people call a good life." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：文化</span></div>
+<div class="vocab"><b>power</b> <button type="button" class="pronBtn pronWord" data-say="power" aria-label="Listen to the word power 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the ability to influence or control others<br><span class="ex">Example: Power can decide whose voice is heard.</span> <button type="button" class="pronBtn pronExample" data-say="Power can decide whose voice is heard." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：權力</span></div>
+<div class="vocab"><b>inequality</b> <button type="button" class="pronBtn pronWord" data-say="inequality" aria-label="Listen to the word inequality 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — an unfair difference in chances, income or status<br><span class="ex">Example: Inequality can begin before a child enters school.</span> <button type="button" class="pronBtn pronExample" data-say="Inequality can begin before a child enters school." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：不平等</span></div>
+<div class="vocab"><b>status</b> <button type="button" class="pronBtn pronWord" data-say="status" aria-label="Listen to the word status 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — social position or respect<br><span class="ex">Example: People may buy expensive goods to gain status.</span> <button type="button" class="pronBtn pronExample" data-say="People may buy expensive goods to gain status." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：地位；身分</span></div>
+<div class="vocab"><b>identity</b> <button type="button" class="pronBtn pronWord" data-say="identity" aria-label="Listen to the word identity 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the sense of who a person is and where she belongs<br><span class="ex">Example: Migration can change a person’s identity.</span> <button type="button" class="pronBtn pronExample" data-say="Migration can change a person’s identity." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：身分認同；自我認同</span></div>
+<div class="vocab"><b>bureaucracy</b> <button type="button" class="pronBtn pronWord" data-say="bureaucracy" aria-label="Listen to the word bureaucracy 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — administration through offices, rules and procedures<br><span class="ex">Example: Bureaucracy can be fair but slow.</span> <button type="button" class="pronBtn pronExample" data-say="Bureaucracy can be fair but slow." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：官僚制度；行政體系</span></div>
+<div class="vocab"><b>solidarity</b> <button type="button" class="pronBtn pronWord" data-say="solidarity" aria-label="Listen to the word solidarity 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — unity and mutual support within a group<br><span class="ex">Example: Shared rituals can create solidarity.</span> <button type="button" class="pronBtn pronExample" data-say="Shared rituals can create solidarity." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：團結；凝聚力</span></div>
+<div class="vocab"><b>alienation</b> <button type="button" class="pronBtn pronWord" data-say="alienation" aria-label="Listen to the word alienation 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a feeling of separation from work, society or oneself<br><span class="ex">Example: Alienation grows when work feels meaningless.</span> <button type="button" class="pronBtn pronExample" data-say="Alienation grows when work feels meaningless." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：疏離感；異化</span></div>
+<div class="vocab"><b>incentive</b> <button type="button" class="pronBtn pronWord" data-say="incentive" aria-label="Listen to the word incentive 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — something that encourages a particular action<br><span class="ex">Example: Bonuses create an incentive to sell more.</span> <button type="button" class="pronBtn pronExample" data-say="Bonuses create an incentive to sell more." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：誘因；激勵</span></div>
+<div class="vocab"><b>default</b> <button type="button" class="pronBtn pronWord" data-say="default" aria-label="Listen to the word default 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the usual path followed without active choice<br><span class="ex">Example: Many people accept the default career path.</span> <button type="button" class="pronBtn pronExample" data-say="Many people accept the default career path." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：預設路徑</span></div>
+<div class="vocab"><b>imagination</b> <button type="button" class="pronBtn pronWord" data-say="imagination" aria-label="Listen to the word imagination 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the ability to see connections beyond immediate experience<br><span class="ex">Example: Sociological imagination links private pain to public systems.</span> <button type="button" class="pronBtn pronExample" data-say="Sociological imagination links private pain to public systems." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：想像力</span></div>
+<div class="vocab"><b>public issue</b> <button type="button" class="pronBtn pronWord" data-say="public issue" aria-label="Listen to the word public issue 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a problem affecting many people and requiring social explanation<br><span class="ex">Example: Youth unemployment is a public issue.</span> <button type="button" class="pronBtn pronExample" data-say="Youth unemployment is a public issue." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：公共議題</span></div>
+<div class="vocab"><b>personal trouble</b> <button type="button" class="pronBtn pronWord" data-say="personal trouble" aria-label="Listen to the word personal trouble 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a difficulty experienced by an individual<br><span class="ex">Example: Debt may begin as a personal trouble.</span> <button type="button" class="pronBtn pronExample" data-say="Debt may begin as a personal trouble." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：個人困境</span></div>
+<div class="vocab"><b>research</b> <button type="button" class="pronBtn pronWord" data-say="research" aria-label="Listen to the word research 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — systematic study to discover or test knowledge<br><span class="ex">Example: Good research begins with a clear question.</span> <button type="button" class="pronBtn pronExample" data-say="Good research begins with a clear question." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：研究</span></div>
+<div class="vocab"><b>evidence</b> <button type="button" class="pronBtn pronWord" data-say="evidence" aria-label="Listen to the word evidence 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — facts or information supporting a claim<br><span class="ex">Example: We should ask for evidence before accepting a theory.</span> <button type="button" class="pronBtn pronExample" data-say="We should ask for evidence before accepting a theory." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：證據</span></div>
+<div class="vocab"><b>statistics</b> <button type="button" class="pronBtn pronWord" data-say="statistics" aria-label="Listen to the word statistics 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — numbers collected and analysed to describe patterns<br><span class="ex">Example: Statistics can reveal inequality across districts.</span> <button type="button" class="pronBtn pronExample" data-say="Statistics can reveal inequality across districts." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：統計數據；統計學</span></div>
+<div class="vocab"><b>correlation</b> <button type="button" class="pronBtn pronWord" data-say="correlation" aria-label="Listen to the word correlation 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a relationship in which two things change together<br><span class="ex">Example: Correlation does not prove that one thing caused another.</span> <button type="button" class="pronBtn pronExample" data-say="Correlation does not prove that one thing caused another." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：相關性</span></div>
+<div class="vocab"><b>causation</b> <button type="button" class="pronBtn pronWord" data-say="causation" aria-label="Listen to the word causation 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the process by which one thing causes another<br><span class="ex">Example: Proving causation requires careful research design.</span> <button type="button" class="pronBtn pronExample" data-say="Proving causation requires careful research design." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：因果關係</span></div>
+<div class="vocab"><b>sample</b> <button type="button" class="pronBtn pronWord" data-say="sample" aria-label="Listen to the word sample 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a smaller group studied to represent a larger population<br><span class="ex">Example: A biased sample can produce misleading results.</span> <button type="button" class="pronBtn pronExample" data-say="A biased sample can produce misleading results." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：樣本</span></div>
+<div class="vocab"><b>bias</b> <button type="button" class="pronBtn pronWord" data-say="bias" aria-label="Listen to the word bias 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — unfair preference or distortion in judgement or data<br><span class="ex">Example: Bias can enter a survey through its questions.</span> <button type="button" class="pronBtn pronExample" data-say="Bias can enter a survey through its questions." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：偏見；偏差</span></div>
+<div class="vocab"><b>empathy</b> <button type="button" class="pronBtn pronWord" data-say="empathy" aria-label="Listen to the word empathy 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the ability to understand another person’s feelings<br><span class="ex">Example: Empathy improves when we know another group’s pressures.</span> <button type="button" class="pronBtn pronExample" data-say="Empathy improves when we know another group’s pressures." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：同理心</span></div>
+<div class="vocab"><b>judgement</b> <button type="button" class="pronBtn pronWord" data-say="judgement" aria-label="Listen to the word judgement 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the ability to make considered decisions<br><span class="ex">Example: Good judgement requires facts and context.</span> <button type="button" class="pronBtn pronExample" data-say="Good judgement requires facts and context." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：判斷力</span></div>
+<div class="vocab"><b>ideology</b> <button type="button" class="pronBtn pronWord" data-say="ideology" aria-label="Listen to the word ideology 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a set of beliefs used to explain or defend a social order<br><span class="ex">Example: Ideology can turn a theory into a team badge.</span> <button type="button" class="pronBtn pronExample" data-say="Ideology can turn a theory into a team badge." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：意識形態</span></div>
+<div class="vocab"><b>jargon</b> <button type="button" class="pronBtn pronWord" data-say="jargon" aria-label="Listen to the word jargon 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — special words that are difficult for outsiders to understand<br><span class="ex">Example: Jargon can hide a simple idea.</span> <button type="button" class="pronBtn pronExample" data-say="Jargon can hide a simple idea." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：術語；行話</span></div>
+</div>
+<div class="card" id="reflect"><h2>Reflective Questions</h2>
+<div class="q"><p><b>1. What is sociology mainly trying to see?</b></p><p><b>Suggested answer:</b> It studies society: institutions, norms, roles, culture, power and inequality. It asks how social systems make certain choices, behaviours and life paths more likely.</p></div>
+<div class="q"><p><b>2. How do Durkheim, Weber and Marx differ?</b></p><p><b>Suggested answer:</b> Durkheim emphasises shared belonging and solidarity. Weber focuses on meaning and bureaucracy. Marx highlights class, property, conflict and alienation. Together they examine belonging, interpretation and power.</p></div>
+<div class="q"><p><b>3. Why does studying sociology alone not guarantee a job?</b></p><p><b>Suggested answer:</b> Because understanding society is not the same as possessing a marketable technical skill. Employers also need practical abilities such as data analysis, writing, teaching, management or project work.</p></div>
+<div class="q"><p><b>4. What are the main limits of sociology?</b></p><p><b>Suggested answer:</b> It can become jargon or ideology, predict behaviour only imperfectly and produce confident stories without evidence. It needs research methods, statistics and practical pairing to become reliable and useful.</p></div>
+<div class="q"><p><b>5. What does the sociological imagination do?</b></p><p><b>Suggested answer:</b> It connects a personal trouble with a public issue. For example, one unemployed graduate may have personal reasons, but mass graduate unemployment points to education, labour-market and economic structures.</p></div>
+<div class="q"><p><b>6. How can sociology become useful in ordinary life?</b></p><p><b>Suggested answer:</b> It improves judgement about family, work, money, media and policy by revealing incentives, defaults and unequal chances. Paired with teaching, business, data, writing, investing or public service, it helps decide where and why to act.</p></div>
+</div>
+<div class="card" id="translation"><h2 class="cn">中文翻譯</h2>
+<h3 class="cn">書店裏的一個問題</h3><p class="cn">一名學生在書店拿起一本社會學書，提出一個實際的問題：「如果我學習這門學科，究竟會得到甚麼技能？」這是一個合理的問題。社會學不會教她修理引擎、編寫軟件、進行手術或彈鋼琴。單憑社會學學位並不保證得到工作，假裝並非如此是不誠實的。然而，這個問題包含一個隱藏的假設：教育只有在產生狹窄技術技能時才有用。有些學科訓練雙手，另一些學科訓練眼睛。社會學訓練眼睛去留意日常生活背後的制度：為何人們排隊、競爭、結婚、服從、抗議、感到羞恥，或把一種人生稱為成功、另一種稱為失敗。這種觀看方式不能取代實際能力，卻可以改變每一種實際能力的使用方式。</p>
+<h3 class="cn">社會學關注甚麼</h3><p class="cn">社會學是研究社會的學問：人們如何共同生活、組成群體，並創造看似自然的規則。家庭、學校、醫院、市場或政府等機構，早在個人作出選擇之前，已經在組織行為。規範告訴我們甚麼是被期望的，角色則告訴我們父母、教師、僱員或病人應該如何行動。透過社會化，孩子從家庭、同輩、媒體和宗教中吸收語言、禮儀、志向與恐懼。文化賦予這些模式意義；地位將它們排序；身分認同告訴一個人她屬於哪裏。權力決定誰的規則成為法律、誰的工作受到尊重、誰的聲音被聽見。當金錢、教育、性別、種族、年齡或地點令人們的機會不平等時，不平等便會出現。社會學不只問：「這個人做了甚麼？」也會問：「一個怎樣的世界，令這種行為變得可能？」</p>
+<h3 class="cn">三副舊眼鏡</h3><p class="cn">三位早期思想家至今仍然提供有用的視角。涂爾幹認為，社會不只是個人的集合。共同信念和儀式創造團結，令「我們」得以存在；急速變遷則可能削弱歸屬感，令人們缺乏清晰指引。韋伯追問人們如何理解自己的行動。他研究官僚制度，指出辦公室、檔案和規則可以令行政更公平，卻也可能變得冷漠而難以挑戰。馬克思聚焦於階級、財產和衝突。他警告，擁有生產資產的人可能以有利於自己的方式塑造法律和思想；當工人的勞動及其產品不屬於他們時，他們可能感到疏離。這些視角沒有一個能夠解釋一切。若結合使用，它們提醒我們，在過快責怪或讚揚某個人之前，先檢視歸屬、意義和權力。</p>
+<h3 class="cn">誠實的問題：沒有自動技能</h3><p class="cn">社會學的弱點是真實的。有些寫作把簡單思想藏在術語之後。有些學生學會批評每一個機構，卻不能設計預算、訪問客戶、分析數據或完成實際項目。當理論被當作隊伍徽章而非探究工具時，它便可能變成意識形態。社會學預測人類行為的準確程度，也不如物理學預測物體下墜，因為人們會理解規則、抵抗規則並改變規則。因此，僱主提出一個合理的問題：「星期一早上，你能夠做甚麼？」如果答案只是「我理解社會」，這項資格可能並不足夠。研究方法十分重要。一位有用的社會學者應該閱讀證據、理解統計、辨認有偏差的樣本，並區分相關性與因果關係。缺乏這些能力，洞察便可能變成自信的故事講述。</p>
+<h3 class="cn">社會學想像力在工作</h3><p class="cn">社會學的意義，正是米爾斯所說的社會學想像力：把個人困境與公共議題連結起來。一名失業畢業生可能作出了錯誤選擇，但成千上萬名失業畢業生，則顯示教育制度、勞動市場或經濟變遷需要被檢視。一位疲憊的母親可能需要更好的時間管理，但她的疲憊也可能揭示住房成本、學校競爭、性別期望和托兒服務不足。這種想像力能改善判斷力。教師會看見，一名「懶惰」的學生可能正在照顧弟妹。經理會留意獎勵沉默而非誠實的誘因。投資者會追問群眾、地位和恐懼如何推動價格。父母會質疑預設劇本，而不是強迫孩子重複它。同理心也會增長，因為他人的行為開始顯得不那麼神秘，也不那麼在道德上簡單。</p>
+<h3 class="cn">把眼鏡與工具配對</h3><p class="cn">當社會學與另一種技能配對時，它最為有用。與教學結合，它有助解釋課室和家庭。與商業結合，它揭示顧客、組織和職場文化。與數據分析結合，它追問數字是否真正量度了它們聲稱量度的事物。與寫作結合，它把私人困惑轉化為公共理解。與公共服務結合，它顯示一項政策如何幫助一個群體，同時加重另一個群體的負擔。即使在投資中，它也提醒我們，市場是人群，而不只是方程式。那麼，如果社會學本身不是一項完整技能，學習它的意義是甚麼？意義在於避免盲目地活在並非由我們設計的制度之中。它教我們追問：誰得益、誰付出、哪條規則是自然的、哪條規則是被制定的，以及甚麼可以改變。工具幫助我們行動；社會學幫助我們決定在哪裏、為何以及為誰行動。這不是一切，但遠遠不是甚麼都沒有。</p>
+</div>
+<footer>Michelle's English Study 🌸 Topic 19: Why Study Sociology? — Seeing the System Behind a Life · Read · Listen · Reflect · Grow<br>Private use only 只供私人使用</footer>
+</div>
+<!-- AI VOICE READER -->
+<style>
+#aiVoiceBar{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:9999;display:flex;gap:6px;align-items:center;background:#fff;border:1.5px solid #f0c9da;border-radius:22px;padding:8px 10px;box-shadow:0 8px 28px rgba(190,90,130,.28);font:600 13px "Segoe UI",Arial,"Noto Sans TC",sans-serif;color:#593e50;max-width:97vw;flex-wrap:wrap;justify-content:center}
+#aiVoiceBar button{border:0;background:#fdeef5;color:#a45f7d;border-radius:999px;padding:6px 11px;font:inherit;cursor:pointer;min-height:36px}
+#aiVoiceBar button.on{background:#d77da3;color:#fff}
+#aiVoiceBar select{border:1px solid #f0c9da;border-radius:999px;padding:5px 7px;font:inherit;color:#593e50;background:#fff;max-width:150px;min-height:36px}
+#aiVoiceBar .lbl{color:#a45f7d}
+#aiVoiceBar .grp{display:inline-flex;gap:4px;align-items:center}
+#aiVoiceBar input[type=range]{width:110px;accent-color:#d77da3}
+#aiRateVal{min-width:44px;text-align:center;color:#a45f7d}
+.aiReading{background:#fdeef5!important;border-radius:8px;box-shadow:0 0 0 6px #fdeef5}
+.aiTap{cursor:pointer}
+</style>
+<div id="aiVoiceBar" role="region" aria-label="AI voice reader">
+<span class="lbl">🎧 AI朗讀（點按任何一段即由該段開始）</span>
+<span class="grp"><button type="button" data-accent="en-GB">🇬🇧 UK</button><select id="voiceGB" aria-label="UK voice 英式語音"></select><button type="button" data-preview="en-GB">試聽</button></span>
+<span class="grp"><button type="button" data-accent="en-US">🇺🇸 US</button><select id="voiceUS" aria-label="US voice 美式語音"></select><button type="button" data-preview="en-US">試聽</button></span>
+<button type="button" id="aiPlay">▶ 朗讀</button>
+<button type="button" id="aiPause" aria-label="Pause 暫停">⏸</button>
+<button type="button" id="aiStop" aria-label="Stop 停止">⏹</button>
+<span class="grp"><label for="aiRate">速度</label><button type="button" id="aiRateDown" aria-label="降低朗讀速度">−</button><input type="range" id="aiRate" min="0.50" max="1.50" step="0.05" value="0.85" aria-label="朗讀速度"><button type="button" id="aiRateUp" aria-label="提高朗讀速度">＋</button><output id="aiRateVal" for="aiRate">0.85×</output></span>
+</div>
+<script>
+(function(){
+var bar=document.getElementById('aiVoiceBar');
+var sels={'en-GB':document.getElementById('voiceGB'),'en-US':document.getElementById('voiceUS')};
+var accent='en-GB';
+try{var savedAccent=localStorage.getItem('aiAccent-englishStudy');if(savedAccent==='en-GB'||savedAccent==='en-US')accent=savedAccent;}catch(e){}
+var rateInput=document.getElementById('aiRate'),rateVal=document.getElementById('aiRateVal');
+try{var savedRate=parseFloat(localStorage.getItem('aiVoiceRate-englishStudy'));if(savedRate>=0.5&&savedRate<=1.5)rateInput.value=savedRate;}catch(e){}
+function rate(){return parseFloat(rateInput.value);}
+function showRate(){rateVal.textContent=rate().toFixed(2)+'×';}
+showRate();
+function voicesFor(l){var vs=speechSynthesis.getVoices();
+var out=vs.filter(function(v){return (v.lang||'').toLowerCase().indexOf(l.toLowerCase())===0;});
+if(!out.length)out=vs.filter(function(v){return (v.lang||'').toLowerCase().indexOf('en')===0;});
+return out;}
+function fillVoices(){['en-GB','en-US'].forEach(function(l){var sel=sels[l],vs=voicesFor(l);sel.innerHTML='';
+if(!vs.length){var o=document.createElement('option');o.textContent='（沒有此語音）';sel.appendChild(o);return;}
+vs.forEach(function(v){var o=document.createElement('option');o.value=v.name;o.textContent=v.name.replace(/Microsoft |Google |Apple /g,'')+(v.default?' ★':'');sel.appendChild(o);});
+try{var saved=localStorage.getItem('aiVoice-'+l);if(saved&&vs.some(function(v){return v.name===saved;}))sel.value=saved;}catch(e){}});}
+function pickVoice(l){var vs=speechSynthesis.getVoices(),name=sels[l].value;
+for(var i=0;i<vs.length;i++){if(vs[i].name===name)return vs[i];}
+var f=voicesFor(l);return f.length?f[0]:null;}
+['en-GB','en-US'].forEach(function(l){sels[l].onchange=function(){try{localStorage.setItem('aiVoice-'+l,sels[l].value);}catch(e){}};});
+function setAccent(l){accent=l;try{localStorage.setItem('aiAccent-englishStudy',l);}catch(e){}
+bar.querySelectorAll('button[data-accent]').forEach(function(b){b.classList.toggle('on',b.dataset.accent===l);});}
+bar.querySelectorAll('button[data-accent]').forEach(function(b){b.onclick=function(){setAccent(b.dataset.accent);};});
+setAccent(accent);
+var playing=false,readEls=[],readPos=0,token=0,pronToken=0;
+function clearHi(){document.querySelectorAll('.aiReading').forEach(function(e){e.classList.remove('aiReading');});}
+function clearPronHi(){document.querySelectorAll('.pronSpeaking').forEach(function(e){e.classList.remove('pronSpeaking');});}
+function setPlayLabel(){document.getElementById('aiPlay').textContent=playing?'🔊 朗讀中':'▶ 朗讀';}
+function speak(text,l,onDone){var u=new SpeechSynthesisUtterance(text);u.lang=l;
+var v=pickVoice(l);if(v)u.voice=v;u.rate=rate();
+if(onDone){u.onend=onDone;u.onerror=onDone;}
+speechSynthesis.speak(u);return u;}
+bar.querySelectorAll('button[data-preview]').forEach(function(b){b.onclick=function(){
+if(!('speechSynthesis' in window)){alert('This browser does not support voice reading.');return;}
+setAccent(b.dataset.preview);playing=false;token++;speechSynthesis.cancel();clearHi();clearPronHi();setPlayLabel();
+var sample=b.dataset.preview==='en-GB'?'Hello Michelle, this is a British voice.':'Hello Michelle, this is an American voice.';
+speak(sample,b.dataset.preview,null);};});
+function collectEls(){readEls=[];
+document.querySelectorAll('h1,h2,p').forEach(function(e){
+if(bar.contains(e))return;
+if(e.classList&&(e.classList.contains('cn')||e.classList.contains('meta')||e.classList.contains('kicker')))return;
+var t=(e.innerText||'').trim();if(!t)return;
+e.classList.add('aiTap');readEls.push(e);});}
+function speakEl(){if(readPos>=readEls.length){playing=false;clearHi();setPlayLabel();return;}
+var el=readEls[readPos],my=++token;
+clearHi();el.classList.add('aiReading');
+el.scrollIntoView({block:'center',behavior:'smooth'});
+speak((el.innerText||'').trim(),accent,function(){if(my!==token||!playing)return;readPos++;speakEl();});}
+function startFrom(el){collectEls();var i=readEls.indexOf(el);if(i<0)return;
+speechSynthesis.cancel();clearPronHi();readPos=i;playing=true;setPlayLabel();speakEl();}
+document.addEventListener('click',function(ev){
+if(ev.target.closest('button,select,input,a'))return;
+var el=ev.target.closest('h1,h2,p');
+if(!el||bar.contains(el))return;startFrom(el);});
+document.getElementById('aiPlay').onclick=function(){
+if(!('speechSynthesis' in window)){alert('This browser does not support voice reading.');return;}
+if(speechSynthesis.paused){speechSynthesis.resume();playing=true;setPlayLabel();return;}
+collectEls();if(readPos>=readEls.length)readPos=0;
+speechSynthesis.cancel();clearPronHi();playing=true;setPlayLabel();speakEl();};
+document.getElementById('aiPause').onclick=function(){if(speechSynthesis.speaking&&!speechSynthesis.paused)speechSynthesis.pause();};
+document.getElementById('aiStop').onclick=function(){playing=false;token++;pronToken++;speechSynthesis.cancel();readPos=0;clearHi();clearPronHi();setPlayLabel();};
+var rateTimer=null;
+function applyRate(value){value=Math.max(0.5,Math.min(1.5,Math.round(value*20)/20));
+rateInput.value=value;showRate();
+try{localStorage.setItem('aiVoiceRate-englishStudy',String(value));}catch(e){}
+if(playing&&!speechSynthesis.paused){clearTimeout(rateTimer);
+rateTimer=setTimeout(function(){if(!playing)return;token++;speechSynthesis.cancel();speakEl();},250);}}
+rateInput.addEventListener('input',function(){applyRate(rate());});
+document.getElementById('aiRateDown').onclick=function(){applyRate(rate()-0.05);};
+document.getElementById('aiRateUp').onclick=function(){applyRate(rate()+0.05);};
+document.querySelectorAll('.pronBtn').forEach(function(btn){
+btn.addEventListener('click',function(ev){
+ev.preventDefault();ev.stopPropagation();
+if(!('speechSynthesis' in window)){alert('This browser does not support voice reading.');return;}
+var text=btn.getAttribute('data-say')||'';if(!text)return;
+playing=false;token++;speechSynthesis.cancel();clearHi();clearPronHi();setPlayLabel();
+var my=++pronToken,box=btn.closest('.vocab');
+btn.classList.add('pronSpeaking');if(box)box.classList.add('pronSpeaking');
+speak(text,accent,function(){if(my===pronToken)clearPronHi();});
+});});
+if('speechSynthesis' in window){fillVoices();speechSynthesis.onvoiceschanged=fillVoices;collectEls();}
+})();
+</script>
+<!-- /AI VOICE READER -->
+</body></html>
