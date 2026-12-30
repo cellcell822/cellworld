@@ -1,0 +1,415 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Topic 18: Different Defaults — Life Stages Across Countries and Wealth — Michelle's English Study</title>
+<style>body{margin:0;font:17px/1.85 Georgia,"Times New Roman","Noto Serif TC",serif;color:#392f39;background:linear-gradient(#fff5f9,#fff 40%)}
+.wrap{max-width:860px;margin:auto;padding:30px 20px 190px}
+.kicker{color:#d77da3;font:700 .8rem "Segoe UI",Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+h1{color:#593e50;font-size:2.2rem;line-height:1.25;margin:.3em 0}h2{color:#a45f7d;font-size:1.45rem;margin-top:0}
+.cn{font-family:"Noto Sans TC","Segoe UI",sans-serif;color:#5a4a5a}
+.card{background:#fff;border:1px solid #eedde6;border-radius:18px;padding:22px 26px;margin:18px 0;box-shadow:0 4px 16px rgba(190,90,130,.08)}
+nav{position:sticky;top:0;background:rgba(255,245,249,.95);padding:10px 0;z-index:5;font:600 .9rem "Segoe UI",Arial,sans-serif}
+nav a{color:#a45f7d;text-decoration:none;margin-right:14px}
+.tag{display:inline-block;background:#fdeef5;color:#a45f7d;border-radius:999px;padding:2px 11px;font:700 .78rem "Segoe UI",Arial,sans-serif;margin:2px}
+.vocab{border-bottom:1px solid #f3e2ec;padding:12px 0}.vocab b{color:#a45f7d;font-size:1.1rem}
+.ex{font-style:italic;color:#6b5a6b}
+.pronBtn{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:6px 14px;margin:2px 4px;border:1px solid #e8b7cd;border-radius:999px;background:#fdeef5;color:#a45f7d;font:600 .85rem "Segoe UI",Arial,"Noto Sans TC",sans-serif;cursor:pointer;vertical-align:middle;-webkit-tap-highlight-color:transparent;touch-action:manipulation}.pronBtn:hover{background:#fbdce9}.pronBtn:active{background:#f6c6da}.pronBtn.pronSpeaking{background:#d77da3;border-color:#d77da3;color:#fff}.vocab.pronSpeaking{background:#fdf2f7;border-radius:12px;padding-left:10px;padding-right:10px}
+.q{background:#fdf2f7;border-radius:14px;padding:16px 20px;margin:14px 0}
+footer{color:#776b78;font-size:.92rem;margin-top:34px;font-family:"Segoe UI",Arial,sans-serif}</style><!-- cellworld-pause-resume-v1 -->
+<script>
+/* Cell World pause/resume-from-place v1: do not rely on native speechSynthesis.pause() (unreliable on iOS). */
+(function(){
+  if(window.__cellWorldPauseResumeV1) return;
+  var native = window.speechSynthesis;
+  if(!native || typeof SpeechSynthesisUtterance==='undefined') return;
+  window.__cellWorldPauseResumeV1 = true;
+  var nativeSpeak = native.speak.bind(native);
+  var nativeCancel = native.cancel.bind(native);
+  var nativeGetVoices = native.getVoices ? native.getVoices.bind(native) : function(){return [];};
+  var current=null, queue=[], paused=false, generation=0, candidate=null, suppressCandidate=false;
+  var floatBtn=null;
+
+  function isCJK(t){ return /[\u3400-\u9fff\uf900-\ufaff]/.test(t||''); }
+  function chunkText(text){
+    text=String(text||'');
+    if(!text.trim()) return [{text:text,start:0,end:text.length}];
+    var maxLen=isCJK(text)?34:72, chunks=[], start=0, i=0;
+    while(start<text.length){
+      var end=Math.min(text.length,start+maxLen);
+      if(end<text.length){
+        var slice=text.slice(start,end), cut=-1;
+        var re=/[.!?。！？;；:：,，、…—\-\n]\s*/g, m;
+        while((m=re.exec(slice))!==null){ if(m.index>maxLen*0.35) cut=m.index+m[0].length; }
+        if(cut<0){
+          var sp=slice.lastIndexOf(' ');
+          if(sp>maxLen*0.45) cut=sp+1;
+        }
+        if(cut>0) end=start+cut;
+      }
+      chunks.push({text:text.slice(start,end),start:start,end:end});
+      start=end;
+    }
+    return chunks;
+  }
+  function jobFromUtterance(u){
+    return {u:u,text:String(u.text||''),lang:u.lang||'',voice:u.voice||null,rate:u.rate||1,pitch:u.pitch||1,volume:(u.volume==null?1:u.volume),
+      chunks:chunkText(u.text||''),idx:0,offset:0,boundaryOffset:0,boundaryTime:0,startedAt:0,started:false,gen:0};
+  }
+  function sameJob(job,u){ return job && job.text===String(u.text||'') && (job.lang||'')===(u.lang||''); }
+  function updateControls(){
+    var label=paused?'▶ 繼續':'⏸ 暫停';
+    var p=document.getElementById&&document.getElementById('aiPause');
+    if(p){ p.textContent=label; p.setAttribute('aria-label',paused?'繼續朗讀':'暫停朗讀'); }
+    if(floatBtn){
+      floatBtn.textContent=label;
+      floatBtn.style.display=current?'block':'none';
+      floatBtn.setAttribute('aria-label',paused?'繼續朗讀':'暫停朗讀');
+    }
+    var play=document.getElementById&&document.getElementById('aiPlay');
+    if(play && paused && /朗讀中/.test(play.textContent||'')) play.textContent='▶ 繼續';
+  }
+  function currentRateFromDom(fallback){
+    var el=document.getElementById&&(document.getElementById('aiRate')||document.getElementById('rate'));
+    var v=el?parseFloat(el.value):NaN;
+    return (v>=0.5&&v<=1.5)?v:fallback;
+  }
+  function speakChunk(){
+    if(!current || paused) return;
+    while(current && current.idx<current.chunks.length && !current.chunks[current.idx].text.slice(current.offset).trim()){
+      current.idx++; current.offset=0; current.boundaryOffset=0;
+    }
+    if(!current || current.idx>=current.chunks.length){ finishJob(null); return; }
+    var job=current, chunk=job.chunks[job.idx];
+    var remaining=chunk.text.slice(job.offset);
+    var sub=new SpeechSynthesisUtterance(remaining);
+    sub.lang=job.lang; if(job.voice) sub.voice=job.voice;
+    sub.rate=currentRateFromDom(job.rate); job.rate=sub.rate;
+    sub.pitch=job.pitch; sub.volume=job.volume;
+    var gen=++generation; job.gen=gen;
+    job.startedAt=Date.now(); job.boundaryOffset=job.offset; job.boundaryTime=job.startedAt;
+    sub.onstart=function(ev){
+      if(gen!==generation || current!==job) return;
+      if(!job.started){ job.started=true; if(job.u.onstart) try{job.u.onstart(ev);}catch(e){} }
+    };
+    sub.onboundary=function(ev){
+      if(gen!==generation || current!==job || paused) return;
+      if(typeof ev.charIndex==='number'){
+        job.offset=Math.min(chunk.text.length,job.offset+ev.charIndex);
+        job.boundaryOffset=job.offset; job.boundaryTime=Date.now();
+        if(job.u.onboundary) try{job.u.onboundary({charIndex:chunk.start+job.offset,elapsedTime:ev.elapsedTime,name:ev.name});}catch(e){}
+      }
+    };
+    sub.onend=function(ev){
+      if(gen!==generation || current!==job || paused) return;
+      job.idx++; job.offset=0; job.boundaryOffset=0;
+      if(job.idx<job.chunks.length) speakChunk(); else finishJob(ev);
+    };
+    sub.onerror=function(ev){
+      if(gen!==generation || current!==job || paused) return;
+      if(ev && (ev.error==='canceled' || ev.error==='interrupted')) return;
+      job.idx++; job.offset=0; job.boundaryOffset=0;
+      if(job.idx<job.chunks.length) speakChunk();
+      else {
+        var cb=job.u.onerror; current=null; paused=false; updateControls();
+        if(cb) try{cb(ev);}catch(e){}
+        nextJob();
+      }
+    };
+    updateControls();
+    nativeSpeak(sub);
+  }
+  function finishJob(ev){
+    var job=current; current=null; paused=false; updateControls();
+    if(job && job.u.onend) try{job.u.onend(ev||{});}catch(e){}
+    nextJob();
+  }
+  function nextJob(){
+    if(current || !queue.length){ updateControls(); return; }
+    current=queue.shift(); paused=false; speakChunk();
+  }
+  function estimateOffset(job){
+    if(!job || job.idx>=job.chunks.length) return;
+    var chunk=job.chunks[job.idx];
+    var elapsed=Math.max(0,(Date.now()-(job.boundaryTime||job.startedAt||Date.now()))/1000);
+    var cps=isCJK(chunk.text)?4.2:13;
+    var est=Math.floor((job.boundaryOffset||0)+elapsed*(job.rate||1)*cps);
+    est=Math.max(job.boundaryOffset||0,Math.min(chunk.text.length,est));
+    if(est> (job.boundaryOffset||0)){
+      if(isCJK(chunk.text)) est=Math.max(job.boundaryOffset||0,est-1);
+      else {
+        var sp=chunk.text.lastIndexOf(' ',Math.max(0,est-1));
+        if(sp>=(job.boundaryOffset||0)) est=sp+1;
+      }
+    }
+    if(!isCJK(chunk.text) && est>0 && est<chunk.text.length && !/\s/.test(chunk.text[est-1]) && !/\s/.test(chunk.text[est])){
+      var sp2=chunk.text.lastIndexOf(' ',est-1); if(sp2>=0) est=sp2+1;
+    }
+    job.offset=est;
+  }
+  function doPause(){
+    if(!current || paused) return;
+    estimateOffset(current);
+    paused=true; generation++; /* invalidate pending onend/onerror from cancel */
+    try{nativeCancel();}catch(e){}
+    updateControls();
+  }
+  function doResume(){
+    if(!current || !paused) return;
+    paused=false; updateControls(); speakChunk();
+  }
+  function doCancel(){
+    if(current && !suppressCandidate){
+      estimateOffset(current);
+      candidate={job:current,expires:Date.now()+1500};
+    } else candidate=null;
+    suppressCandidate=false;
+    current=null; queue=[]; paused=false; generation++;
+    try{nativeCancel();}catch(e){}
+    updateControls();
+  }
+  function doSpeak(u){
+    if(!u) return;
+    /* Same sentence/paragraph requested again while speaking/paused (incl. speed-change restart):
+       keep the place instead of restarting from the beginning. */
+    if(current && sameJob(current,u)){
+      current.u=u; current.voice=u.voice||current.voice; current.rate=u.rate||current.rate;
+      current.pitch=u.pitch||current.pitch; current.volume=(u.volume==null?current.volume:u.volume);
+      if(!paused){ /* restart current chunk from estimated place at new settings */
+        estimateOffset(current); generation++; try{nativeCancel();}catch(e){} speakChunk();
+      }
+      updateControls(); return;
+    }
+    if(candidate && Date.now()<candidate.expires && sameJob(candidate.job,u)){
+      current=candidate.job; candidate=null;
+      current.u=u; current.voice=u.voice||current.voice; current.rate=u.rate||current.rate;
+      current.pitch=u.pitch||current.pitch; current.volume=(u.volume==null?current.volume:u.volume);
+      paused=false; speakChunk(); return;
+    }
+    candidate=null;
+    var job=jobFromUtterance(u);
+    if(current){ queue.push(job); updateControls(); return; }
+    current=job; paused=false; speakChunk();
+  }
+  var proxy={
+    speak:doSpeak,
+    cancel:doCancel,
+    pause:doPause,
+    resume:doResume,
+    getVoices:nativeGetVoices,
+    addEventListener:native.addEventListener?native.addEventListener.bind(native):function(){},
+    removeEventListener:native.removeEventListener?native.removeEventListener.bind(native):function(){},
+    dispatchEvent:native.dispatchEvent?native.dispatchEvent.bind(native):function(){return true;}
+  };
+  Object.defineProperties(proxy,{
+    speaking:{get:function(){return !!current;}},
+    paused:{get:function(){return !!current&&paused;}},
+    pending:{get:function(){return queue.length>0;}},
+    onvoiceschanged:{
+      get:function(){return native.onvoiceschanged;},
+      set:function(fn){native.onvoiceschanged=fn;}
+    }
+  });
+  try{
+    Object.defineProperty(window,'speechSynthesis',{value:proxy,configurable:true,writable:true});
+  }catch(e){
+    try{ native.speak=doSpeak; native.cancel=doCancel; native.pause=doPause; native.resume=doResume; }catch(e2){}
+  }
+  window.__cellWorldSpeech={pause:doPause,resume:doResume,state:function(){return {speaking:!!current,paused:paused,idx:current?current.idx:-1,offset:current?current.offset:0,text:current?current.text:''};}};
+
+  function setupControls(){
+    if(!document.getElementById('aiPause') && !floatBtn){
+      floatBtn=document.createElement('button');
+      floatBtn.type='button'; floatBtn.id='cellWorldPauseResume'; floatBtn.textContent='⏸ 暫停';
+      floatBtn.setAttribute('aria-label','暫停朗讀');
+      floatBtn.style.cssText='position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:99999;display:none;border:1px solid #f3b8cf;background:#fff0f6;color:#7a2b4d;border-radius:999px;padding:10px 16px;font-size:15px;font-weight:700;box-shadow:0 4px 16px rgba(160,70,110,.22);';
+      floatBtn.addEventListener('click',function(){ if(paused) doResume(); else doPause(); });
+      document.body.appendChild(floatBtn);
+    }
+    updateControls();
+  }
+  document.addEventListener('click',function(ev){
+    var t=ev.target;
+    var pauseBtn=t&&t.closest?t.closest('#aiPause'):null;
+    if(pauseBtn){
+      ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+      if(paused) doResume(); else doPause();
+      return;
+    }
+    var stopBtn=t&&t.closest?t.closest('#aiStop,[id*="Stop"],[id*="stop"]'):null;
+    if(stopBtn) suppressCandidate=true;
+  },true);
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',setupControls);
+  else setupControls();
+})();
+
+</script>
+</head>
+<body><div class="wrap">
+<nav><a href="index.html">← English Study Index</a><a href="#vocab">Vocabulary</a><a href="#reflect">Reflective Questions</a><a href="#translation">中文翻譯</a></nav>
+<p class="kicker">Topic 18 · Society and Life Stages · 社會與人生階段</p>
+<h1>Topic 18: Different Defaults — Life Stages Across Countries and Wealth</h1>
+<p class="meta"><span class="tag">CEFR C1</span><span class="tag">About 1000 words</span><span class="tag">30 Vocabulary</span><span class="tag">AI Voice: UK / US</span><span class="tag">中文翻譯 at the end</span></p>
+<div class="card"><h2>Three Children, Three Starting Lines</h2><p>Imagine three babies born on the same morning. One arrives in a rural district of a least developed country, where the nearest hospital is hours away and clean water must be carried home. Another is born in a crowded city in a middle-income country, surrounded by factories, motorbikes, shopping malls and examination centres. The third opens her eyes in a wealthy suburb of a more developed country, where healthcare is close, the internet is fast and her parents already discuss which school will protect her future. None of these children has chosen a life, yet each has inherited a default script. A default is not destiny. It is the path that feels normal because family, money, each institution and social expectations quietly push a person along it. To understand that path, we need two maps at once: the development level of the country and the wealth position of the household.</p></div>
+<div class="card"><h2>Naming Countries Without Flattening Them</h2><p>International organisations often describe least developed countries, or LDCs, as states with low income, weak human assets and high economic or environmental vulnerability. In many LDCs, roads, electricity, schools and clinics exist but remain uneven, so a drought, illness or price rise can undo years of progress. Developing or middle-income countries usually have stronger industry, cities and infrastructure, yet their gains are unevenly shared; a modern airport and an informal settlement may stand only a few kilometres apart. More developed countries, sometimes shortened to MDCs, generally have high income, advanced technology, broad public services and longer lives, although poverty, loneliness and housing stress still exist. These labels are useful models, not complete descriptions. A rich family in an LDC may live with more security than a poor family in an MDC, while migration can move a person between systems in a single generation. Even the same city may contain several worlds: a gated district with private schools, a working neighbourhood built around overtime, and a settlement where families share one tap. National averages hide these contrasts, so the categories should start a conversation rather than end one.</p></div>
+<div class="card"><h2>Five Wealth Positions Inside Every Country</h2><p>Within every country, wealth creates different defaults. Families in a survival position spend most income on food, rent and transport; one emergency can force debt or remove a child from school. Lower-middle-income families have some stability but remain precarious, often depending on insecure wages, small businesses or a remittance from a relative abroad. A secure middle class can usually pay for education, healthcare and a home, although mortgages and competition for each credential creates their own pressure. Affluent families can buy time, tutoring, private treatment and safer neighbourhoods, turning money into choices. At the top, a wealthy elite may inherit an asset, influence policy and treat risk as an opportunity rather than a threat. These are not fixed castes. People rise, fall, marry, migrate or lose work. Still, privilege and vulnerability shape what each life stage demands. Income alone is also incomplete. A family may earn a decent salary yet have no savings, insecure housing or heavy medical costs; another may earn less but own land, live near relatives and face lower expenses. Wealth status therefore includes assets, debt, housing, health, education and social connections, not merely the number printed on a payslip.</p></div>
+<div class="card"><h2>Childhood and the Race for Credentials</h2><p>In childhood, the default in a poor rural household may include helping with farming, caring for siblings or walking a long distance to school. Girls may face extra pressure to leave education early, although this pattern varies greatly by culture, law and family. In a middle-income city, childhood is more likely to be organised around school rankings, private lessons and the hope that a certificate will open a formal job. In an MDC, many children receive free schooling, vaccinations and legal protection, but affluent parents may still turn childhood into a competition of music grades, sports, coding camps and university preparation. The contrast is not between care and neglect. Parents in all three settings usually want safety and dignity for their children. What differs is the margin for error: a wealthy child can fail and try again, while a poor child may be asked to earn before she has finished learning.</p></div>
+<div class="card"><h2>Work, Family and the Pressures of Midlife</h2><p>Young adulthood reveals another set of scripts. In an LDC, work may be informal, seasonal or unpaid within the family, with migration to a city or another country offering both income and separation. In a developing economy, graduates may queue for office jobs while others drive, sell, build or work in factories; aspiration rises faster than secure employment. In an MDC, formal contracts, unemployment insurance and anti-discrimination laws can provide a safety net, but high housing costs may delay marriage and children. By midlife, the default often becomes a double burden: supporting children while caring for ageing parents. A middle-class family may pay school fees and a mortgage; a poor family may depend on adult children as its pension; an affluent family may outsource care but still struggle with time, status and conformity. Wealth changes the form of pressure, not always its emotional weight. Gender and place matter too. A daughter may be expected to provide unpaid care, a son may be judged by income, and a rural worker may have fewer services than someone in the capital. Defaults are therefore layered rather than single.</p></div>
+<div class="card"><h2>Old Age and the Freedom to Choose</h2><p>Old age shows the system most clearly. Where pensions and public healthcare are weak, older people may continue physical work or rely entirely on children, especially if they never owned land or savings. In middle-income countries, family support remains important, but smaller families and urban migration can leave parents alone in villages or small flats. In MDCs, pensions, subsidised medicine and care services can protect independence, yet loneliness, expensive housing and long waiting lists create different risks. Longevity is a gift only when health, income and relationships last with it. The real question is therefore not which country has the perfect default. None does. A humane society widens the space between birth and destiny: good schools, fair work, healthcare, housing and pensions give ordinary people more autonomy. Escaping a default does not mean rejecting family or tradition. It means seeing the script clearly enough to keep what is loving, revise what is harmful and choose, where possible, a life that is truly one’s own.</p></div>
+<div class="card" id="vocab"><h2>Vocabulary</h2>
+<div class="vocab"><b>default</b> <button type="button" class="pronBtn pronWord" data-say="default" aria-label="Listen to the word default 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the usual path or choice that happens without active decision<br><span class="ex">Example: Many people follow the default of studying, working and retiring without asking whether it suits them.</span> <button type="button" class="pronBtn pronExample" data-say="Many people follow the default of studying, working and retiring without asking whether it suits them." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：預設路徑；默認選擇</span></div>
+<div class="vocab"><b>script</b> <button type="button" class="pronBtn pronWord" data-say="script" aria-label="Listen to the word script 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — an expected pattern for how life should unfold<br><span class="ex">Example: Her family script said that a daughter should marry early.</span> <button type="button" class="pronBtn pronExample" data-say="Her family script said that a daughter should marry early." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：人生劇本；既定期望</span></div>
+<div class="vocab"><b>vulnerability</b> <button type="button" class="pronBtn pronWord" data-say="vulnerability" aria-label="Listen to the word vulnerability 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the state of being easily harmed by shocks or problems<br><span class="ex">Example: Climate vulnerability can destroy a poor farmer’s income.</span> <button type="button" class="pronBtn pronExample" data-say="Climate vulnerability can destroy a poor farmer’s income." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：脆弱性；易受傷害的程度</span></div>
+<div class="vocab"><b>infrastructure</b> <button type="button" class="pronBtn pronWord" data-say="infrastructure" aria-label="Listen to the word infrastructure 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — basic systems such as roads, power, water and transport<br><span class="ex">Example: Better infrastructure helps children reach school safely.</span> <button type="button" class="pronBtn pronExample" data-say="Better infrastructure helps children reach school safely." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：基礎設施</span></div>
+<div class="vocab"><b>informal</b> <button type="button" class="pronBtn pronWord" data-say="informal" aria-label="Listen to the word informal 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — not officially organised or protected by formal rules<br><span class="ex">Example: Informal workers often have no paid sick leave.</span> <button type="button" class="pronBtn pronExample" data-say="Informal workers often have no paid sick leave." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：非正式的；不受正式制度保障的</span></div>
+<div class="vocab"><b>uneven</b> <button type="button" class="pronBtn pronWord" data-say="uneven" aria-label="Listen to the word uneven 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — not equal or consistent in different places<br><span class="ex">Example: Development is uneven between the capital and rural areas.</span> <button type="button" class="pronBtn pronExample" data-say="Development is uneven between the capital and rural areas." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：不均衡的</span></div>
+<div class="vocab"><b>migration</b> <button type="button" class="pronBtn pronWord" data-say="migration" aria-label="Listen to the word migration 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — movement from one place to another to live or work<br><span class="ex">Example: Migration can raise income but separate families.</span> <button type="button" class="pronBtn pronExample" data-say="Migration can raise income but separate families." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：遷移；移民</span></div>
+<div class="vocab"><b>precarious</b> <button type="button" class="pronBtn pronWord" data-say="precarious" aria-label="Listen to the word precarious 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — uncertain and likely to become worse<br><span class="ex">Example: A precarious job can disappear without warning.</span> <button type="button" class="pronBtn pronExample" data-say="A precarious job can disappear without warning." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：不穩定的；岌岌可危的</span></div>
+<div class="vocab"><b>remittance</b> <button type="button" class="pronBtn pronWord" data-say="remittance" aria-label="Listen to the word remittance 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — money sent home by someone working elsewhere<br><span class="ex">Example: Her remittance pays for her parents’ medicine.</span> <button type="button" class="pronBtn pronExample" data-say="Her remittance pays for her parents’ medicine." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：匯款；寄回家的錢</span></div>
+<div class="vocab"><b>credential</b> <button type="button" class="pronBtn pronWord" data-say="credential" aria-label="Listen to the word credential 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a qualification that proves education or skill<br><span class="ex">Example: Employers often ask for a credential before an interview.</span> <button type="button" class="pronBtn pronExample" data-say="Employers often ask for a credential before an interview." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：資格證明；學歷或證書</span></div>
+<div class="vocab"><b>affluent</b> <button type="button" class="pronBtn pronWord" data-say="affluent" aria-label="Listen to the word affluent 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — having plenty of money and a comfortable life<br><span class="ex">Example: Affluent families can buy private tutoring.</span> <button type="button" class="pronBtn pronExample" data-say="Affluent families can buy private tutoring." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：富裕的</span></div>
+<div class="vocab"><b>elite</b> <button type="button" class="pronBtn pronWord" data-say="elite" aria-label="Listen to the word elite 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a small group with great wealth, power or status<br><span class="ex">Example: The elite can influence laws and public debate.</span> <button type="button" class="pronBtn pronExample" data-say="The elite can influence laws and public debate." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：精英階層；特權階層</span></div>
+<div class="vocab"><b>privilege</b> <button type="button" class="pronBtn pronWord" data-say="privilege" aria-label="Listen to the word privilege 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — an advantage given by wealth, status or background<br><span class="ex">Example: Privilege can make failure less dangerous.</span> <button type="button" class="pronBtn pronExample" data-say="Privilege can make failure less dangerous." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：特權；先天或社會優勢</span></div>
+<div class="vocab"><b>inherit</b> <button type="button" class="pronBtn pronWord" data-say="inherit" aria-label="Listen to the word inherit 聆聽單字">🔊 Listen 聆聽</button> <i>(verb)</i> — to receive money, property or conditions from earlier generations<br><span class="ex">Example: Children may inherit both assets and debts.</span> <button type="button" class="pronBtn pronExample" data-say="Children may inherit both assets and debts." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：繼承</span></div>
+<div class="vocab"><b>asset</b> <button type="button" class="pronBtn pronWord" data-say="asset" aria-label="Listen to the word asset 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — something valuable that a person or family owns<br><span class="ex">Example: Land can be an asset in old age.</span> <button type="button" class="pronBtn pronExample" data-say="Land can be an asset in old age." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：資產</span></div>
+<div class="vocab"><b>debt</b> <button type="button" class="pronBtn pronWord" data-say="debt" aria-label="Listen to the word debt 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — money that must be repaid<br><span class="ex">Example: Medical debt can push a family into poverty.</span> <button type="button" class="pronBtn pronExample" data-say="Medical debt can push a family into poverty." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：債務</span></div>
+<div class="vocab"><b>rural</b> <button type="button" class="pronBtn pronWord" data-say="rural" aria-label="Listen to the word rural 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — relating to the countryside rather than cities<br><span class="ex">Example: Rural clinics may lack doctors and equipment.</span> <button type="button" class="pronBtn pronExample" data-say="Rural clinics may lack doctors and equipment." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：鄉村的</span></div>
+<div class="vocab"><b>urban</b> <button type="button" class="pronBtn pronWord" data-say="urban" aria-label="Listen to the word urban 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — relating to towns and cities<br><span class="ex">Example: Urban housing can be expensive even for graduates.</span> <button type="button" class="pronBtn pronExample" data-say="Urban housing can be expensive even for graduates." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：城市的</span></div>
+<div class="vocab"><b>aspiration</b> <button type="button" class="pronBtn pronWord" data-say="aspiration" aria-label="Listen to the word aspiration 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a strong hope or ambition for the future<br><span class="ex">Example: Education can raise a young person’s aspiration.</span> <button type="button" class="pronBtn pronExample" data-say="Education can raise a young person’s aspiration." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：志向；抱負</span></div>
+<div class="vocab"><b>safety net</b> <button type="button" class="pronBtn pronWord" data-say="safety net" aria-label="Listen to the word safety net 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — support that protects people during hardship<br><span class="ex">Example: Unemployment benefits form part of a safety net.</span> <button type="button" class="pronBtn pronExample" data-say="Unemployment benefits form part of a safety net." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：安全網；社會保障</span></div>
+<div class="vocab"><b>mortgage</b> <button type="button" class="pronBtn pronWord" data-say="mortgage" aria-label="Listen to the word mortgage 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a loan used to buy a home, repaid over many years<br><span class="ex">Example: Their mortgage takes a large part of each salary.</span> <button type="button" class="pronBtn pronExample" data-say="Their mortgage takes a large part of each salary." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：按揭貸款；房屋貸款</span></div>
+<div class="vocab"><b>conformity</b> <button type="button" class="pronBtn pronWord" data-say="conformity" aria-label="Listen to the word conformity 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — behaviour that follows social expectations<br><span class="ex">Example: Conformity can make people fear a different life path.</span> <button type="button" class="pronBtn pronExample" data-say="Conformity can make people fear a different life path." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：順從；符合社會期望</span></div>
+<div class="vocab"><b>pension</b> <button type="button" class="pronBtn pronWord" data-say="pension" aria-label="Listen to the word pension 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — regular income received after retirement<br><span class="ex">Example: A pension allows some older people to live independently.</span> <button type="button" class="pronBtn pronExample" data-say="A pension allows some older people to live independently." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：退休金；養老金</span></div>
+<div class="vocab"><b>healthcare</b> <button type="button" class="pronBtn pronWord" data-say="healthcare" aria-label="Listen to the word healthcare 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — medical services that prevent and treat illness<br><span class="ex">Example: Affordable healthcare protects families from catastrophe.</span> <button type="button" class="pronBtn pronExample" data-say="Affordable healthcare protects families from catastrophe." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：醫療保健</span></div>
+<div class="vocab"><b>subsidised</b> <button type="button" class="pronBtn pronWord" data-say="subsidised" aria-label="Listen to the word subsidised 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — partly paid for by government or another organisation<br><span class="ex">Example: Subsidised medicine reduces the cost for older patients.</span> <button type="button" class="pronBtn pronExample" data-say="Subsidised medicine reduces the cost for older patients." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：受資助的；獲補貼的</span></div>
+<div class="vocab"><b>longevity</b> <button type="button" class="pronBtn pronWord" data-say="longevity" aria-label="Listen to the word longevity 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — long life or long duration<br><span class="ex">Example: Longevity without health can become a burden.</span> <button type="button" class="pronBtn pronExample" data-say="Longevity without health can become a burden." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：長壽</span></div>
+<div class="vocab"><b>autonomy</b> <button type="button" class="pronBtn pronWord" data-say="autonomy" aria-label="Listen to the word autonomy 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — freedom to make one’s own decisions<br><span class="ex">Example: A secure income can increase personal autonomy.</span> <button type="button" class="pronBtn pronExample" data-say="A secure income can increase personal autonomy." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：自主權；自主能力</span></div>
+<div class="vocab"><b>institution</b> <button type="button" class="pronBtn pronWord" data-say="institution" aria-label="Listen to the word institution 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — an organisation or system serving a public purpose<br><span class="ex">Example: Schools and hospitals are important institutions.</span> <button type="button" class="pronBtn pronExample" data-say="Schools and hospitals are important institutions." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：機構；制度</span></div>
+<div class="vocab"><b>margin</b> <button type="button" class="pronBtn pronWord" data-say="margin" aria-label="Listen to the word margin 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — extra space, money or time that allows mistakes<br><span class="ex">Example: Wealth creates a margin for error.</span> <button type="button" class="pronBtn pronExample" data-say="Wealth creates a margin for error." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：餘地；緩衝空間</span></div>
+<div class="vocab"><b>destiny</b> <button type="button" class="pronBtn pronWord" data-say="destiny" aria-label="Listen to the word destiny 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a future that seems fixed or unavoidable<br><span class="ex">Example: Birthplace should not decide a child’s destiny.</span> <button type="button" class="pronBtn pronExample" data-say="Birthplace should not decide a child’s destiny." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：命運</span></div>
+</div>
+<div class="card" id="reflect"><h2>Reflective Questions</h2>
+<div class="q"><p><b>1. Why does the passage use two maps instead of only classifying countries?</b></p><p><b>Suggested answer:</b> Because a person’s default is shaped both by national development and by household wealth. A rich family in an LDC may have more security than a poor family in an MDC, so country labels alone cannot explain a life.</p></div>
+<div class="q"><p><b>2. What is the difference between an LDC, a middle-income country and an MDC?</b></p><p><b>Suggested answer:</b> An LDC generally has low income, weak human assets and high vulnerability. A middle-income country has stronger industry and infrastructure but uneven gains. An MDC usually has high income, advanced services and longer lives, although social problems remain.</p></div>
+<div class="q"><p><b>3. How do the five wealth positions change the meaning of risk?</b></p><p><b>Suggested answer:</b> For survival and lower-middle-income families, risk can mean hunger, debt or leaving school. The secure middle class faces mortgage and credential pressure. Affluent families and the elite can use money, assets and influence to turn many risks into choices or opportunities.</p></div>
+<div class="q"><p><b>4. Why can childhood be competitive in both poor and wealthy settings?</b></p><p><b>Suggested answer:</b> In poor settings, children may compete with necessity by working or leaving school early. In wealthy settings, parents may compete through tutoring, activities and university preparation. The pressures differ, but both can narrow childhood.</p></div>
+<div class="q"><p><b>5. What pressures commonly meet in midlife?</b></p><p><b>Suggested answer:</b> Many adults must support children and ageing parents at the same time. Depending on wealth and welfare systems, this may appear as school fees, a mortgage, unpaid care, dependence on adult children or the cost of outsourcing care.</p></div>
+<div class="q"><p><b>6. What would make a society more humane, according to the passage?</b></p><p><b>Suggested answer:</b> It would widen the space between birth and destiny through good schools, fair work, healthcare, housing and pensions. The aim is not to abolish tradition, but to give people enough autonomy to revise harmful parts of the script.</p></div>
+</div>
+<div class="card" id="translation"><h2 class="cn">中文翻譯</h2>
+<h3 class="cn">三名孩子，三條起跑線</h3><p class="cn">想像三名嬰兒在同一個早上出生。一名出生在最不發達國家的一個鄉村地區，最近的醫院在數小時路程之外，潔淨食水需要自行帶回家。另一名出生在中等收入國家一座擁擠的城市，周圍有工廠、電單車、購物商場和考試中心。第三名在較發達國家一個富裕郊區睜開眼睛，那裏醫療服務接近、互聯網速度快，父母已經在討論哪一所學校能夠保障她的未來。這三名孩子都沒有選擇自己的人生，卻各自繼承了一套預設劇本。預設並不是命運，而是因為家庭、金錢、制度和社會期望在不知不覺間推動一個人沿着某條道路前進，令那條道路顯得理所當然。要理解這條道路，我們需要同時使用兩幅地圖：國家的發展水平，以及家庭的財富位置。</p>
+<h3 class="cn">為國家命名，但不把國家簡化</h3><p class="cn">國際組織通常把最不發達國家（LDC）描述為收入低、人力資產薄弱，而且經濟或環境脆弱性高的國家。在許多最不發達國家，道路、電力、學校和診所雖然存在，卻分佈不均，因此一場乾旱、一場疾病或一次價格上漲，便可能抹去多年進展。發展中國家或中等收入國家通常擁有較強的工業、城市和基礎設施，但發展成果並非平均分享；一座現代化機場與一個非正式聚居區，可能只相隔數公里。較發達國家（有時簡稱為 MDC）一般收入較高，科技先進，公共服務廣泛，人民壽命較長，儘管貧窮、孤獨和住房壓力仍然存在。這些標籤是有用的模型，卻不是完整的描述。一個身處最不發達國家的富裕家庭，可能比一個身處較發達國家的貧窮家庭生活得更安穩；遷移亦可以在一代人之內，把一個人帶到另一套制度之中。</p>
+<h3 class="cn">每個國家內部的五種財富位置</h3><p class="cn">在每個國家內部，財富都會形成不同的預設路徑。處於生存位置的家庭，會把大部分收入用於食物、租金和交通；一次緊急事故便可能迫使他們借債，或令孩子輟學。中低收入家庭有一定穩定性，卻仍然脆弱，往往依賴不穩定的工資、小型生意，或在外地工作的親屬寄回的匯款。穩定的中產階層通常能夠負擔教育、醫療和住所，但按揭貸款和資格競爭會帶來另一種壓力。富裕家庭可以購買時間、私人補習、私人治療和較安全的社區，把金錢轉化為選擇。位於頂層的富裕精英階層，則可能繼承資產、影響政策，並把風險視為機會而非威脅。這些並不是固定不變的階級。人們會上升、跌落、結婚、遷移或失去工作。然而，特權與脆弱性確實會塑造每個人生階段所提出的要求。</p>
+<h3 class="cn">童年與資格競賽</h3><p class="cn">在童年階段，貧窮鄉村家庭的預設可能包括協助農務、照顧弟妹，或步行很長的路程上學。女孩可能面對更大的壓力，需要提早離開教育制度，儘管這種模式會因文化、法律和家庭而有很大差異。在中等收入城市，童年較可能圍繞學校排名、私人補習，以及一張證書能夠開啟正式工作的希望而安排。在較發達國家，許多孩子獲得免費教育、疫苗接種和法律保障，但富裕父母仍可能把童年變成音樂級別、運動、編程課程和大學準備的競賽。這種對比並不是關愛與疏忽之別。三種環境中的父母，通常都希望孩子安全並有尊嚴。真正不同的是犯錯的餘地：富裕的孩子可以失敗後再嘗試，貧窮的孩子卻可能在尚未完成學業之前，便被要求賺錢。</p>
+<h3 class="cn">工作、家庭與中年壓力</h3><p class="cn">青年成年期會呈現另一套劇本。在最不發達國家，工作可能是非正式的、季節性的，或在家庭內無償進行；遷移到城市或另一個國家，既可能帶來收入，也會造成分離。在發展中經濟體，大學畢業生可能排隊等候辦公室工作，其他人則駕駛車輛、售賣貨品、從事建築或在工廠工作；志向上升的速度，可能快於穩定就業的增加。在較發達國家，正式合約、失業保險和反歧視法律可以提供安全網，但高昂的住房成本可能延遲結婚和生育。到了中年，預設路徑往往變成雙重負擔：一邊供養子女，一邊照顧年邁父母。中產家庭可能要支付學費和按揭；貧窮家庭可能依賴成年子女作為退休保障；富裕家庭可以把照顧工作外判，卻仍然要面對時間、地位和順從社會期望的壓力。財富改變了壓力的形式，卻不一定改變其情感重量。</p>
+<h3 class="cn">老年與選擇的自由</h3><p class="cn">老年最清楚地顯示整套制度。當退休金和公共醫療薄弱時，年長者可能繼續從事體力工作，或完全依賴子女，尤其是從未擁有土地或儲蓄的人。在中等收入國家，家庭支援仍然重要，但家庭規模縮小和城市遷移，可能令父母獨自留在鄉村或小單位之中。在較發達國家，退休金、受資助藥物和照顧服務可以保障獨立生活，但孤獨、昂貴住房和漫長輪候時間會形成不同的風險。只有當健康、收入和人際關係能夠同時延續，長壽才是一份禮物。因此，真正的問題不是哪個國家擁有完美的預設路徑。沒有一個國家擁有。一個人道的社會，會擴大出生與命運之間的空間：良好的學校、公平的工作、醫療、住房和退休金，能給普通人更多自主權。逃離預設路徑並不表示拒絕家庭或傳統，而是清楚看見那套劇本，保留其中充滿愛的部分，修訂有害的部分，並在可能的時候，選擇真正屬於自己的人生。</p>
+</div>
+<footer>Michelle's English Study 🌸 Topic 18: Different Defaults — Life Stages Across Countries and Wealth · Read · Listen · Reflect · Grow<br>Private use only 只供私人使用</footer>
+</div>
+<!-- AI VOICE READER -->
+<style>
+#aiVoiceBar{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:9999;display:flex;gap:6px;align-items:center;background:#fff;border:1.5px solid #f0c9da;border-radius:22px;padding:8px 10px;box-shadow:0 8px 28px rgba(190,90,130,.28);font:600 13px "Segoe UI",Arial,"Noto Sans TC",sans-serif;color:#593e50;max-width:97vw;flex-wrap:wrap;justify-content:center}
+#aiVoiceBar button{border:0;background:#fdeef5;color:#a45f7d;border-radius:999px;padding:6px 11px;font:inherit;cursor:pointer;min-height:36px}
+#aiVoiceBar button.on{background:#d77da3;color:#fff}
+#aiVoiceBar select{border:1px solid #f0c9da;border-radius:999px;padding:5px 7px;font:inherit;color:#593e50;background:#fff;max-width:150px;min-height:36px}
+#aiVoiceBar .lbl{color:#a45f7d}
+#aiVoiceBar .grp{display:inline-flex;gap:4px;align-items:center}
+#aiVoiceBar input[type=range]{width:110px;accent-color:#d77da3}
+#aiRateVal{min-width:44px;text-align:center;color:#a45f7d}
+.aiReading{background:#fdeef5!important;border-radius:8px;box-shadow:0 0 0 6px #fdeef5}
+.aiTap{cursor:pointer}
+</style>
+<div id="aiVoiceBar" role="region" aria-label="AI voice reader">
+<span class="lbl">🎧 AI朗讀（點按任何一段即由該段開始）</span>
+<span class="grp"><button type="button" data-accent="en-GB">🇬🇧 UK</button><select id="voiceGB" aria-label="UK voice 英式語音"></select><button type="button" data-preview="en-GB">試聽</button></span>
+<span class="grp"><button type="button" data-accent="en-US">🇺🇸 US</button><select id="voiceUS" aria-label="US voice 美式語音"></select><button type="button" data-preview="en-US">試聽</button></span>
+<button type="button" id="aiPlay">▶ 朗讀</button>
+<button type="button" id="aiPause" aria-label="Pause 暫停">⏸</button>
+<button type="button" id="aiStop" aria-label="Stop 停止">⏹</button>
+<span class="grp"><label for="aiRate">速度</label><button type="button" id="aiRateDown" aria-label="降低朗讀速度">−</button><input type="range" id="aiRate" min="0.50" max="1.50" step="0.05" value="0.85" aria-label="朗讀速度"><button type="button" id="aiRateUp" aria-label="提高朗讀速度">＋</button><output id="aiRateVal" for="aiRate">0.85×</output></span>
+</div>
+<script>
+(function(){
+var bar=document.getElementById('aiVoiceBar');
+var sels={'en-GB':document.getElementById('voiceGB'),'en-US':document.getElementById('voiceUS')};
+var accent='en-GB';
+try{var savedAccent=localStorage.getItem('aiAccent-englishStudy');if(savedAccent==='en-GB'||savedAccent==='en-US')accent=savedAccent;}catch(e){}
+var rateInput=document.getElementById('aiRate'),rateVal=document.getElementById('aiRateVal');
+try{var savedRate=parseFloat(localStorage.getItem('aiVoiceRate-englishStudy'));if(savedRate>=0.5&&savedRate<=1.5)rateInput.value=savedRate;}catch(e){}
+function rate(){return parseFloat(rateInput.value);}
+function showRate(){rateVal.textContent=rate().toFixed(2)+'×';}
+showRate();
+function voicesFor(l){var vs=speechSynthesis.getVoices();
+var out=vs.filter(function(v){return (v.lang||'').toLowerCase().indexOf(l.toLowerCase())===0;});
+if(!out.length)out=vs.filter(function(v){return (v.lang||'').toLowerCase().indexOf('en')===0;});
+return out;}
+function fillVoices(){['en-GB','en-US'].forEach(function(l){var sel=sels[l],vs=voicesFor(l);sel.innerHTML='';
+if(!vs.length){var o=document.createElement('option');o.textContent='（沒有此語音）';sel.appendChild(o);return;}
+vs.forEach(function(v){var o=document.createElement('option');o.value=v.name;o.textContent=v.name.replace(/Microsoft |Google |Apple /g,'')+(v.default?' ★':'');sel.appendChild(o);});
+try{var saved=localStorage.getItem('aiVoice-'+l);if(saved&&vs.some(function(v){return v.name===saved;}))sel.value=saved;}catch(e){}});}
+function pickVoice(l){var vs=speechSynthesis.getVoices(),name=sels[l].value;
+for(var i=0;i<vs.length;i++){if(vs[i].name===name)return vs[i];}
+var f=voicesFor(l);return f.length?f[0]:null;}
+['en-GB','en-US'].forEach(function(l){sels[l].onchange=function(){try{localStorage.setItem('aiVoice-'+l,sels[l].value);}catch(e){}};});
+function setAccent(l){accent=l;try{localStorage.setItem('aiAccent-englishStudy',l);}catch(e){}
+bar.querySelectorAll('button[data-accent]').forEach(function(b){b.classList.toggle('on',b.dataset.accent===l);});}
+bar.querySelectorAll('button[data-accent]').forEach(function(b){b.onclick=function(){setAccent(b.dataset.accent);};});
+setAccent(accent);
+var playing=false,readEls=[],readPos=0,token=0,pronToken=0;
+function clearHi(){document.querySelectorAll('.aiReading').forEach(function(e){e.classList.remove('aiReading');});}
+function clearPronHi(){document.querySelectorAll('.pronSpeaking').forEach(function(e){e.classList.remove('pronSpeaking');});}
+function setPlayLabel(){document.getElementById('aiPlay').textContent=playing?'🔊 朗讀中':'▶ 朗讀';}
+function speak(text,l,onDone){var u=new SpeechSynthesisUtterance(text);u.lang=l;
+var v=pickVoice(l);if(v)u.voice=v;u.rate=rate();
+if(onDone){u.onend=onDone;u.onerror=onDone;}
+speechSynthesis.speak(u);return u;}
+bar.querySelectorAll('button[data-preview]').forEach(function(b){b.onclick=function(){
+if(!('speechSynthesis' in window)){alert('This browser does not support voice reading.');return;}
+setAccent(b.dataset.preview);playing=false;token++;speechSynthesis.cancel();clearHi();clearPronHi();setPlayLabel();
+var sample=b.dataset.preview==='en-GB'?'Hello Michelle, this is a British voice.':'Hello Michelle, this is an American voice.';
+speak(sample,b.dataset.preview,null);};});
+function collectEls(){readEls=[];
+document.querySelectorAll('h1,h2,p').forEach(function(e){
+if(bar.contains(e))return;
+if(e.classList&&(e.classList.contains('cn')||e.classList.contains('meta')||e.classList.contains('kicker')))return;
+var t=(e.innerText||'').trim();if(!t)return;
+e.classList.add('aiTap');readEls.push(e);});}
+function speakEl(){if(readPos>=readEls.length){playing=false;clearHi();setPlayLabel();return;}
+var el=readEls[readPos],my=++token;
+clearHi();el.classList.add('aiReading');
+el.scrollIntoView({block:'center',behavior:'smooth'});
+speak((el.innerText||'').trim(),accent,function(){if(my!==token||!playing)return;readPos++;speakEl();});}
+function startFrom(el){collectEls();var i=readEls.indexOf(el);if(i<0)return;
+speechSynthesis.cancel();clearPronHi();readPos=i;playing=true;setPlayLabel();speakEl();}
+document.addEventListener('click',function(ev){
+if(ev.target.closest('button,select,input,a'))return;
+var el=ev.target.closest('h1,h2,p');
+if(!el||bar.contains(el))return;startFrom(el);});
+document.getElementById('aiPlay').onclick=function(){
+if(!('speechSynthesis' in window)){alert('This browser does not support voice reading.');return;}
+if(speechSynthesis.paused){speechSynthesis.resume();playing=true;setPlayLabel();return;}
+collectEls();if(readPos>=readEls.length)readPos=0;
+speechSynthesis.cancel();clearPronHi();playing=true;setPlayLabel();speakEl();};
+document.getElementById('aiPause').onclick=function(){if(speechSynthesis.speaking&&!speechSynthesis.paused)speechSynthesis.pause();};
+document.getElementById('aiStop').onclick=function(){playing=false;token++;pronToken++;speechSynthesis.cancel();readPos=0;clearHi();clearPronHi();setPlayLabel();};
+var rateTimer=null;
+function applyRate(value){value=Math.max(0.5,Math.min(1.5,Math.round(value*20)/20));
+rateInput.value=value;showRate();
+try{localStorage.setItem('aiVoiceRate-englishStudy',String(value));}catch(e){}
+if(playing&&!speechSynthesis.paused){clearTimeout(rateTimer);
+rateTimer=setTimeout(function(){if(!playing)return;token++;speechSynthesis.cancel();speakEl();},250);}}
+rateInput.addEventListener('input',function(){applyRate(rate());});
+document.getElementById('aiRateDown').onclick=function(){applyRate(rate()-0.05);};
+document.getElementById('aiRateUp').onclick=function(){applyRate(rate()+0.05);};
+document.querySelectorAll('.pronBtn').forEach(function(btn){
+btn.addEventListener('click',function(ev){
+ev.preventDefault();ev.stopPropagation();
+if(!('speechSynthesis' in window)){alert('This browser does not support voice reading.');return;}
+var text=btn.getAttribute('data-say')||'';if(!text)return;
+playing=false;token++;speechSynthesis.cancel();clearHi();clearPronHi();setPlayLabel();
+var my=++pronToken,box=btn.closest('.vocab');
+btn.classList.add('pronSpeaking');if(box)box.classList.add('pronSpeaking');
+speak(text,accent,function(){if(my===pronToken)clearPronHi();});
+});});
+if('speechSynthesis' in window){fillVoices();speechSynthesis.onvoiceschanged=fillVoices;collectEls();}
+})();
+</script>
+<!-- /AI VOICE READER -->
+</body></html>
