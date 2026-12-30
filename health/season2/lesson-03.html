@@ -30,7 +30,235 @@ li.cn{display:list-item;line-height:1.75}
 .prevnext a:hover{background:var(--pale)}
 .prevnext .mid{text-align:center}.prevnext .nxt{text-align:right}
 @media(max-width:650px){.prevnext{grid-template-columns:1fr}.prevnext .nxt{text-align:left}}
-</style></head><body><div style="text-align:center;padding:8px;font-size:12px;letter-spacing:.08em;color:#c2185b;font-weight:700">🔒 Private use only 只供私人使用</div>
+</style><!-- cellworld-pause-resume-v1 -->
+<script>
+/* Cell World pause/resume-from-place v1: do not rely on native speechSynthesis.pause() (unreliable on iOS). */
+(function(){
+  if(window.__cellWorldPauseResumeV1) return;
+  var native = window.speechSynthesis;
+  if(!native || typeof SpeechSynthesisUtterance==='undefined') return;
+  window.__cellWorldPauseResumeV1 = true;
+  var nativeSpeak = native.speak.bind(native);
+  var nativeCancel = native.cancel.bind(native);
+  var nativeGetVoices = native.getVoices ? native.getVoices.bind(native) : function(){return [];};
+  var current=null, queue=[], paused=false, generation=0, candidate=null, suppressCandidate=false;
+  var floatBtn=null;
+
+  function isCJK(t){ return /[\u3400-\u9fff\uf900-\ufaff]/.test(t||''); }
+  function chunkText(text){
+    text=String(text||'');
+    if(!text.trim()) return [{text:text,start:0,end:text.length}];
+    var maxLen=isCJK(text)?34:72, chunks=[], start=0, i=0;
+    while(start<text.length){
+      var end=Math.min(text.length,start+maxLen);
+      if(end<text.length){
+        var slice=text.slice(start,end), cut=-1;
+        var re=/[.!?。！？;；:：,，、…—\-\n]\s*/g, m;
+        while((m=re.exec(slice))!==null){ if(m.index>maxLen*0.35) cut=m.index+m[0].length; }
+        if(cut<0){
+          var sp=slice.lastIndexOf(' ');
+          if(sp>maxLen*0.45) cut=sp+1;
+        }
+        if(cut>0) end=start+cut;
+      }
+      chunks.push({text:text.slice(start,end),start:start,end:end});
+      start=end;
+    }
+    return chunks;
+  }
+  function jobFromUtterance(u){
+    return {u:u,text:String(u.text||''),lang:u.lang||'',voice:u.voice||null,rate:u.rate||1,pitch:u.pitch||1,volume:(u.volume==null?1:u.volume),
+      chunks:chunkText(u.text||''),idx:0,offset:0,boundaryOffset:0,boundaryTime:0,startedAt:0,started:false,gen:0};
+  }
+  function sameJob(job,u){ return job && job.text===String(u.text||'') && (job.lang||'')===(u.lang||''); }
+  function updateControls(){
+    var label=paused?'▶ 繼續':'⏸ 暫停';
+    var p=document.getElementById&&document.getElementById('aiPause');
+    if(p){ p.textContent=label; p.setAttribute('aria-label',paused?'繼續朗讀':'暫停朗讀'); }
+    if(floatBtn){
+      floatBtn.textContent=label;
+      floatBtn.style.display=current?'block':'none';
+      floatBtn.setAttribute('aria-label',paused?'繼續朗讀':'暫停朗讀');
+    }
+    var play=document.getElementById&&document.getElementById('aiPlay');
+    if(play && paused && /朗讀中/.test(play.textContent||'')) play.textContent='▶ 繼續';
+  }
+  function currentRateFromDom(fallback){
+    var el=document.getElementById&&(document.getElementById('aiRate')||document.getElementById('rate'));
+    var v=el?parseFloat(el.value):NaN;
+    return (v>=0.5&&v<=1.5)?v:fallback;
+  }
+  function speakChunk(){
+    if(!current || paused) return;
+    while(current && current.idx<current.chunks.length && !current.chunks[current.idx].text.slice(current.offset).trim()){
+      current.idx++; current.offset=0; current.boundaryOffset=0;
+    }
+    if(!current || current.idx>=current.chunks.length){ finishJob(null); return; }
+    var job=current, chunk=job.chunks[job.idx];
+    var remaining=chunk.text.slice(job.offset);
+    var sub=new SpeechSynthesisUtterance(remaining);
+    sub.lang=job.lang; if(job.voice) sub.voice=job.voice;
+    sub.rate=currentRateFromDom(job.rate); job.rate=sub.rate;
+    sub.pitch=job.pitch; sub.volume=job.volume;
+    var gen=++generation; job.gen=gen;
+    job.startedAt=Date.now(); job.boundaryOffset=job.offset; job.boundaryTime=job.startedAt;
+    sub.onstart=function(ev){
+      if(gen!==generation || current!==job) return;
+      if(!job.started){ job.started=true; if(job.u.onstart) try{job.u.onstart(ev);}catch(e){} }
+    };
+    sub.onboundary=function(ev){
+      if(gen!==generation || current!==job || paused) return;
+      if(typeof ev.charIndex==='number'){
+        job.offset=Math.min(chunk.text.length,job.offset+ev.charIndex);
+        job.boundaryOffset=job.offset; job.boundaryTime=Date.now();
+        if(job.u.onboundary) try{job.u.onboundary({charIndex:chunk.start+job.offset,elapsedTime:ev.elapsedTime,name:ev.name});}catch(e){}
+      }
+    };
+    sub.onend=function(ev){
+      if(gen!==generation || current!==job || paused) return;
+      job.idx++; job.offset=0; job.boundaryOffset=0;
+      if(job.idx<job.chunks.length) speakChunk(); else finishJob(ev);
+    };
+    sub.onerror=function(ev){
+      if(gen!==generation || current!==job || paused) return;
+      if(ev && (ev.error==='canceled' || ev.error==='interrupted')) return;
+      job.idx++; job.offset=0; job.boundaryOffset=0;
+      if(job.idx<job.chunks.length) speakChunk();
+      else {
+        var cb=job.u.onerror; current=null; paused=false; updateControls();
+        if(cb) try{cb(ev);}catch(e){}
+        nextJob();
+      }
+    };
+    updateControls();
+    nativeSpeak(sub);
+  }
+  function finishJob(ev){
+    var job=current; current=null; paused=false; updateControls();
+    if(job && job.u.onend) try{job.u.onend(ev||{});}catch(e){}
+    nextJob();
+  }
+  function nextJob(){
+    if(current || !queue.length){ updateControls(); return; }
+    current=queue.shift(); paused=false; speakChunk();
+  }
+  function estimateOffset(job){
+    if(!job || job.idx>=job.chunks.length) return;
+    var chunk=job.chunks[job.idx];
+    var elapsed=Math.max(0,(Date.now()-(job.boundaryTime||job.startedAt||Date.now()))/1000);
+    var cps=isCJK(chunk.text)?4.2:13;
+    var est=Math.floor((job.boundaryOffset||0)+elapsed*(job.rate||1)*cps);
+    est=Math.max(job.boundaryOffset||0,Math.min(chunk.text.length,est));
+    if(est> (job.boundaryOffset||0)){
+      if(isCJK(chunk.text)) est=Math.max(job.boundaryOffset||0,est-1);
+      else {
+        var sp=chunk.text.lastIndexOf(' ',Math.max(0,est-1));
+        if(sp>=(job.boundaryOffset||0)) est=sp+1;
+      }
+    }
+    if(!isCJK(chunk.text) && est>0 && est<chunk.text.length && !/\s/.test(chunk.text[est-1]) && !/\s/.test(chunk.text[est])){
+      var sp2=chunk.text.lastIndexOf(' ',est-1); if(sp2>=0) est=sp2+1;
+    }
+    job.offset=est;
+  }
+  function doPause(){
+    if(!current || paused) return;
+    estimateOffset(current);
+    paused=true; generation++; /* invalidate pending onend/onerror from cancel */
+    try{nativeCancel();}catch(e){}
+    updateControls();
+  }
+  function doResume(){
+    if(!current || !paused) return;
+    paused=false; updateControls(); speakChunk();
+  }
+  function doCancel(){
+    if(current && !suppressCandidate){
+      estimateOffset(current);
+      candidate={job:current,expires:Date.now()+1500};
+    } else candidate=null;
+    suppressCandidate=false;
+    current=null; queue=[]; paused=false; generation++;
+    try{nativeCancel();}catch(e){}
+    updateControls();
+  }
+  function doSpeak(u){
+    if(!u) return;
+    /* Same sentence/paragraph requested again while speaking/paused (incl. speed-change restart):
+       keep the place instead of restarting from the beginning. */
+    if(current && sameJob(current,u)){
+      current.u=u; current.voice=u.voice||current.voice; current.rate=u.rate||current.rate;
+      current.pitch=u.pitch||current.pitch; current.volume=(u.volume==null?current.volume:u.volume);
+      if(!paused){ /* restart current chunk from estimated place at new settings */
+        estimateOffset(current); generation++; try{nativeCancel();}catch(e){} speakChunk();
+      }
+      updateControls(); return;
+    }
+    if(candidate && Date.now()<candidate.expires && sameJob(candidate.job,u)){
+      current=candidate.job; candidate=null;
+      current.u=u; current.voice=u.voice||current.voice; current.rate=u.rate||current.rate;
+      current.pitch=u.pitch||current.pitch; current.volume=(u.volume==null?current.volume:u.volume);
+      paused=false; speakChunk(); return;
+    }
+    candidate=null;
+    var job=jobFromUtterance(u);
+    if(current){ queue.push(job); updateControls(); return; }
+    current=job; paused=false; speakChunk();
+  }
+  var proxy={
+    speak:doSpeak,
+    cancel:doCancel,
+    pause:doPause,
+    resume:doResume,
+    getVoices:nativeGetVoices,
+    addEventListener:native.addEventListener?native.addEventListener.bind(native):function(){},
+    removeEventListener:native.removeEventListener?native.removeEventListener.bind(native):function(){},
+    dispatchEvent:native.dispatchEvent?native.dispatchEvent.bind(native):function(){return true;}
+  };
+  Object.defineProperties(proxy,{
+    speaking:{get:function(){return !!current;}},
+    paused:{get:function(){return !!current&&paused;}},
+    pending:{get:function(){return queue.length>0;}},
+    onvoiceschanged:{
+      get:function(){return native.onvoiceschanged;},
+      set:function(fn){native.onvoiceschanged=fn;}
+    }
+  });
+  try{
+    Object.defineProperty(window,'speechSynthesis',{value:proxy,configurable:true,writable:true});
+  }catch(e){
+    try{ native.speak=doSpeak; native.cancel=doCancel; native.pause=doPause; native.resume=doResume; }catch(e2){}
+  }
+  window.__cellWorldSpeech={pause:doPause,resume:doResume,state:function(){return {speaking:!!current,paused:paused,idx:current?current.idx:-1,offset:current?current.offset:0,text:current?current.text:''};}};
+
+  function setupControls(){
+    if(!document.getElementById('aiPause') && !floatBtn){
+      floatBtn=document.createElement('button');
+      floatBtn.type='button'; floatBtn.id='cellWorldPauseResume'; floatBtn.textContent='⏸ 暫停';
+      floatBtn.setAttribute('aria-label','暫停朗讀');
+      floatBtn.style.cssText='position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:99999;display:none;border:1px solid #f3b8cf;background:#fff0f6;color:#7a2b4d;border-radius:999px;padding:10px 16px;font-size:15px;font-weight:700;box-shadow:0 4px 16px rgba(160,70,110,.22);';
+      floatBtn.addEventListener('click',function(){ if(paused) doResume(); else doPause(); });
+      document.body.appendChild(floatBtn);
+    }
+    updateControls();
+  }
+  document.addEventListener('click',function(ev){
+    var t=ev.target;
+    var pauseBtn=t&&t.closest?t.closest('#aiPause'):null;
+    if(pauseBtn){
+      ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+      if(paused) doResume(); else doPause();
+      return;
+    }
+    var stopBtn=t&&t.closest?t.closest('#aiStop,[id*="Stop"],[id*="stop"]'):null;
+    if(stopBtn) suppressCandidate=true;
+  },true);
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',setupControls);
+  else setupControls();
+})();
+
+</script>
+</head><body><div style="text-align:center;padding:8px;font-size:12px;letter-spacing:.08em;color:#c2185b;font-weight:700">🔒 Private use only 只供私人使用</div>
 <header><div class="kicker">Health Season Two · Lesson 3</div>
 <h1>Very Lean Phenotypes, Chronic Stress and Recovery Debt<br>極瘦表型、慢性壓力與恢復債</h1><p>Chronic stress is Season Two&#x27;s centre: an alarm that never switches off, and recovery debt that keeps arriving before the last load settles.</p><p class="cn">慢性壓力是第二季的核心：警報一直未解除，恢復債在上一份負荷平復前已經再來。</p>
 <span class="pill">Bilingual 雙語</span><span class="pill">Simple examples 簡單例子</span><span class="pill">Revision notes 溫習筆記</span></header>
