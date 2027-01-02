@@ -1,0 +1,431 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Topic 21: Freedom vs Selfishness — Where Is the Line? — Michelle's English Study</title>
+<style>body{margin:0;font:17px/1.85 Georgia,"Times New Roman","Noto Serif TC",serif;color:#392f39;background:linear-gradient(#fff5f9,#fff 40%)}
+.wrap{max-width:860px;margin:auto;padding:30px 20px 190px}
+.kicker{color:#d77da3;font:700 .8rem "Segoe UI",Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+h1{color:#593e50;font-size:2.2rem;line-height:1.25;margin:.3em 0}h2{color:#a45f7d;font-size:1.45rem;margin-top:0}
+.cn{font-family:"Noto Sans TC","Segoe UI",sans-serif;color:#5a4a5a}
+.card{background:#fff;border:1px solid #eedde6;border-radius:18px;padding:22px 26px;margin:18px 0;box-shadow:0 4px 16px rgba(190,90,130,.08)}
+nav{position:sticky;top:0;background:rgba(255,245,249,.95);padding:10px 0;z-index:5;font:600 .9rem "Segoe UI",Arial,sans-serif}
+nav a{color:#a45f7d;text-decoration:none;margin-right:14px}
+.tag{display:inline-block;background:#fdeef5;color:#a45f7d;border-radius:999px;padding:2px 11px;font:700 .78rem "Segoe UI",Arial,sans-serif;margin:2px}
+.vocab{border-bottom:1px solid #f3e2ec;padding:12px 0}.vocab b{color:#a45f7d;font-size:1.1rem}
+.ex{font-style:italic;color:#6b5a6b}
+.pronBtn{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:6px 14px;margin:2px 4px;border:1px solid #e8b7cd;border-radius:999px;background:#fdeef5;color:#a45f7d;font:600 .85rem "Segoe UI",Arial,"Noto Sans TC",sans-serif;cursor:pointer;vertical-align:middle;-webkit-tap-highlight-color:transparent;touch-action:manipulation}.pronBtn:hover{background:#fbdce9}.pronBtn:active{background:#f6c6da}.pronBtn.pronSpeaking{background:#d77da3;border-color:#d77da3;color:#fff}.vocab.pronSpeaking{background:#fdf2f7;border-radius:12px;padding-left:10px;padding-right:10px}
+.q{background:#fdf2f7;border-radius:14px;padding:16px 20px;margin:14px 0}
+footer{color:#776b78;font-size:.92rem;margin-top:34px;font-family:"Segoe UI",Arial,sans-serif}</style><!-- cellworld-pause-resume-v3 -->
+<script>
+/* Cell World pause/resume-from-place v3 (continuity first: one utterance per paragraph; a very long paragraph is split ONLY after a comma, full stop or equivalent sentence punctuation — never at a character count, space or mid-clause point): do not rely on native speechSynthesis.pause() (unreliable on iOS). */
+(function(){
+  if(window.__cellWorldPauseResumeV3) return;
+  var native = window.speechSynthesis;
+  if(!native || typeof SpeechSynthesisUtterance==='undefined') return;
+  window.__cellWorldPauseResumeV3 = true;
+  var nativeSpeak = native.speak.bind(native);
+  var nativeCancel = native.cancel.bind(native);
+  var nativeGetVoices = native.getVoices ? native.getVoices.bind(native) : function(){return [];};
+  var current=null, queue=[], paused=false, generation=0, candidate=null, suppressCandidate=false;
+  var floatBtn=null;
+
+  function isCJK(t){ return /[\u3400-\u9fff\uf900-\ufaff]/.test(t||''); }
+  function chunkText(text){
+    text=String(text||'');
+    if(!text.trim()) return [{text:text,start:0,end:text.length}];
+    /* v3: normal uninterrupted reading pauses only where the writing itself
+       pauses. A paragraph is one utterance. Only a very long paragraph is
+       split, and every split falls immediately after a comma, full stop or
+       equivalent punctuation (, . ! ? ; : and CJK forms). Never split at an
+       arbitrary character count, a space, a hyphen or mid-clause: if no
+       punctuation falls inside the generous limit, the chunk extends to the
+       next comma/full stop, however far that is. */
+    var maxLen=isCJK(text)?320:800;
+    if(text.length<=maxLen) return [{text:text,start:0,end:text.length}];
+    var bounds=[], re=/[,，.。!！?？;；:：、…]+["'”’）)]*\s*/g, m;
+    while((m=re.exec(text))!==null) bounds.push(m.index+m[0].length);
+    if(!bounds.length || bounds[bounds.length-1]<text.length) bounds.push(text.length);
+    var chunks=[], start=0;
+    while(start<text.length){
+      if(text.length-start<=maxLen){ chunks.push({text:text.slice(start),start:start,end:text.length}); break; }
+      var limit=start+maxLen, cut=-1, next=-1;
+      for(var i=0;i<bounds.length;i++){
+        if(bounds[i]<=start) continue;
+        if(bounds[i]<=limit) cut=bounds[i];
+        else { next=bounds[i]; break; }
+      }
+      if(cut<0) cut=(next>0?next:text.length);          /* extend to next punctuation */
+      else if(cut-start<maxLen*0.5 && next>0) cut=next;  /* avoid a tiny chunk */
+      chunks.push({text:text.slice(start,cut),start:start,end:cut});
+      start=cut;
+    }
+    return chunks.length?chunks:[{text:text,start:0,end:text.length}];
+  }
+  function jobFromUtterance(u){
+    return {u:u,text:String(u.text||''),lang:u.lang||'',voice:u.voice||null,rate:u.rate||1,pitch:u.pitch||1,volume:(u.volume==null?1:u.volume),
+      chunks:chunkText(u.text||''),idx:0,offset:0,boundaryOffset:0,boundaryTime:0,startedAt:0,started:false,gen:0};
+  }
+  function sameJob(job,u){ return job && job.text===String(u.text||'') && (job.lang||'')===(u.lang||''); }
+  function updateControls(){
+    var label=paused?'▶ 繼續':'⏸ 暫停';
+    var p=document.getElementById&&document.getElementById('aiPause');
+    if(p){ p.textContent=label; p.setAttribute('aria-label',paused?'繼續朗讀':'暫停朗讀'); }
+    if(floatBtn){
+      floatBtn.textContent=label;
+      floatBtn.style.display=current?'block':'none';
+      floatBtn.setAttribute('aria-label',paused?'繼續朗讀':'暫停朗讀');
+    }
+    var play=document.getElementById&&document.getElementById('aiPlay');
+    if(play && paused && /朗讀中|讀緊/.test(play.textContent||'')) play.textContent='▶ 繼續';
+  }
+  function currentRateFromDom(fallback){
+    var el=document.getElementById&&(document.getElementById('aiRate')||document.getElementById('rate'));
+    var v=el?parseFloat(el.value):NaN;
+    return (v>=0.5&&v<=1.5)?v:fallback;
+  }
+  function speakChunk(){
+    if(!current || paused) return;
+    while(current && current.idx<current.chunks.length && !current.chunks[current.idx].text.slice(current.offset).trim()){
+      current.idx++; current.offset=0; current.boundaryOffset=0;
+    }
+    if(!current || current.idx>=current.chunks.length){ finishJob(null); return; }
+    var job=current, chunk=job.chunks[job.idx];
+    var remaining=chunk.text.slice(job.offset);
+    var sub=new SpeechSynthesisUtterance(remaining);
+    sub.lang=job.lang; if(job.voice) sub.voice=job.voice;
+    sub.rate=currentRateFromDom(job.rate); job.rate=sub.rate;
+    sub.pitch=job.pitch; sub.volume=job.volume;
+    var gen=++generation; job.gen=gen;
+    job.startedAt=Date.now(); job.boundaryOffset=job.offset; job.boundaryTime=job.startedAt; var baseOffset=job.offset;
+    sub.onstart=function(ev){
+      if(gen!==generation || current!==job) return;
+      if(!job.started){ job.started=true; if(job.u.onstart) try{job.u.onstart(ev);}catch(e){} }
+    };
+    sub.onboundary=function(ev){
+      if(gen!==generation || current!==job || paused) return;
+      if(typeof ev.charIndex==='number'){
+        job.offset=Math.min(chunk.text.length,baseOffset+ev.charIndex);
+        job.boundaryOffset=job.offset; job.boundaryTime=Date.now();
+        if(job.u.onboundary) try{job.u.onboundary({charIndex:chunk.start+job.offset,elapsedTime:ev.elapsedTime,name:ev.name});}catch(e){}
+      }
+    };
+    sub.onend=function(ev){
+      if(gen!==generation || current!==job || paused) return;
+      job.idx++; job.offset=0; job.boundaryOffset=0;
+      if(job.idx<job.chunks.length) speakChunk(); else finishJob(ev);
+    };
+    sub.onerror=function(ev){
+      if(gen!==generation || current!==job || paused) return;
+      if(ev && (ev.error==='canceled' || ev.error==='interrupted')) return;
+      job.idx++; job.offset=0; job.boundaryOffset=0;
+      if(job.idx<job.chunks.length) speakChunk();
+      else {
+        var cb=job.u.onerror; current=null; paused=false; updateControls();
+        if(cb) try{cb(ev);}catch(e){}
+        nextJob();
+      }
+    };
+    updateControls();
+    nativeSpeak(sub);
+  }
+  function finishJob(ev){
+    var job=current; current=null; paused=false; updateControls();
+    if(job && job.u.onend) try{job.u.onend(ev||{});}catch(e){}
+    nextJob();
+  }
+  function nextJob(){
+    if(current || !queue.length){ updateControls(); return; }
+    current=queue.shift(); paused=false; speakChunk();
+  }
+  function estimateOffset(job){
+    if(!job || job.idx>=job.chunks.length) return;
+    var chunk=job.chunks[job.idx];
+    var elapsed=Math.max(0,(Date.now()-(job.boundaryTime||job.startedAt||Date.now()))/1000);
+    var cps=isCJK(chunk.text)?4.2:13;
+    var est=Math.floor((job.boundaryOffset||0)+elapsed*(job.rate||1)*cps);
+    est=Math.max(job.boundaryOffset||0,Math.min(chunk.text.length,est));
+    if(est> (job.boundaryOffset||0)){
+      if(isCJK(chunk.text)) est=Math.max(job.boundaryOffset||0,est-3);
+      else {
+        var sp=chunk.text.lastIndexOf(' ',Math.max(0,est-1));
+        if(sp>=(job.boundaryOffset||0)) est=sp+1;
+      }
+    }
+    if(!isCJK(chunk.text) && est>0 && est<chunk.text.length && !/\s/.test(chunk.text[est-1]) && !/\s/.test(chunk.text[est])){
+      var sp2=chunk.text.lastIndexOf(' ',est-1); if(sp2>=0) est=sp2+1;
+    }
+    job.offset=est;
+  }
+  function doPause(){
+    if(!current || paused) return;
+    estimateOffset(current);
+    paused=true; generation++; /* invalidate pending onend/onerror from cancel */
+    try{nativeCancel();}catch(e){}
+    updateControls();
+  }
+  function doResume(){
+    if(!current || !paused) return;
+    paused=false; updateControls(); speakChunk();
+  }
+  function doCancel(){
+    if(current && !suppressCandidate){
+      estimateOffset(current);
+      candidate={job:current,expires:Date.now()+1500};
+    } else candidate=null;
+    suppressCandidate=false;
+    current=null; queue=[]; paused=false; generation++;
+    try{nativeCancel();}catch(e){}
+    updateControls();
+  }
+  function doSpeak(u){
+    if(!u) return;
+    /* Same sentence/paragraph requested again while speaking/paused (incl. speed-change restart):
+       keep the place instead of restarting from the beginning. */
+    if(current && sameJob(current,u)){
+      current.u=u; current.voice=u.voice||current.voice; current.rate=u.rate||current.rate;
+      current.pitch=u.pitch||current.pitch; current.volume=(u.volume==null?current.volume:u.volume);
+      if(!paused){ /* restart current chunk from estimated place at new settings */
+        estimateOffset(current); generation++; try{nativeCancel();}catch(e){} speakChunk();
+      }
+      updateControls(); return;
+    }
+    if(candidate && Date.now()<candidate.expires && sameJob(candidate.job,u)){
+      current=candidate.job; candidate=null;
+      current.u=u; current.voice=u.voice||current.voice; current.rate=u.rate||current.rate;
+      current.pitch=u.pitch||current.pitch; current.volume=(u.volume==null?current.volume:u.volume);
+      paused=false; speakChunk(); return;
+    }
+    candidate=null;
+    var job=jobFromUtterance(u);
+    if(current){ queue.push(job); updateControls(); return; }
+    current=job; paused=false; speakChunk();
+  }
+  var proxy={
+    speak:doSpeak,
+    cancel:doCancel,
+    pause:doPause,
+    resume:doResume,
+    getVoices:nativeGetVoices,
+    addEventListener:native.addEventListener?native.addEventListener.bind(native):function(){},
+    removeEventListener:native.removeEventListener?native.removeEventListener.bind(native):function(){},
+    dispatchEvent:native.dispatchEvent?native.dispatchEvent.bind(native):function(){return true;}
+  };
+  Object.defineProperties(proxy,{
+    speaking:{get:function(){return !!current;}},
+    paused:{get:function(){return !!current&&paused;}},
+    pending:{get:function(){return queue.length>0;}},
+    onvoiceschanged:{
+      get:function(){return native.onvoiceschanged;},
+      set:function(fn){native.onvoiceschanged=fn;}
+    }
+  });
+  try{
+    Object.defineProperty(window,'speechSynthesis',{value:proxy,configurable:true,writable:true});
+  }catch(e){
+    try{ native.speak=doSpeak; native.cancel=doCancel; native.pause=doPause; native.resume=doResume; }catch(e2){}
+  }
+  window.__cellWorldSpeech={pause:doPause,resume:doResume,state:function(){return {speaking:!!current,paused:paused,idx:current?current.idx:-1,offset:current?current.offset:0,text:current?current.text:''};}};
+
+  function setupControls(){
+    if(!document.getElementById('aiPause') && !floatBtn){
+      floatBtn=document.createElement('button');
+      floatBtn.type='button'; floatBtn.id='cellWorldPauseResume'; floatBtn.textContent='⏸ 暫停';
+      floatBtn.setAttribute('aria-label','暫停朗讀');
+      floatBtn.style.cssText='position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:99999;display:none;border:1px solid #f3b8cf;background:#fff0f6;color:#7a2b4d;border-radius:999px;padding:10px 16px;font-size:15px;font-weight:700;box-shadow:0 4px 16px rgba(160,70,110,.22);';
+      floatBtn.addEventListener('click',function(){ if(paused) doResume(); else doPause(); });
+      document.body.appendChild(floatBtn);
+    }
+    updateControls();
+  }
+  document.addEventListener('click',function(ev){
+    var t=ev.target;
+    var pauseBtn=t&&t.closest?t.closest('#aiPause'):null;
+    if(pauseBtn){
+      ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+      if(paused) doResume(); else doPause();
+      return;
+    }
+    var stopBtn=t&&t.closest?t.closest('#aiStop,[id*="Stop"],[id*="stop"]'):null;
+    if(stopBtn) suppressCandidate=true;
+  },true);
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',setupControls);
+  else setupControls();
+})();
+</script>
+</head>
+<body><div class="wrap">
+<nav><a href="index.html">← English Study Index</a><a href="#vocab">Vocabulary</a><a href="#reflect">Reflective Questions</a><a href="#translation">中文翻譯</a></nav>
+<p class="kicker">Topic 21 · Freedom and Responsibility</p>
+<h1>Topic 21: Freedom vs Selfishness — Where Is the Line?</h1>
+<p class="meta"><span class="tag">CEFR C1</span><span class="tag">About 800 words</span><span class="tag">30 Vocabulary</span><span class="tag">AI Voice: UK / US</span><span class="tag">中文翻譯 at the end</span></p>
+<div class="card"><h2>The Appeal of Freedom</h2><p>Freedom is one of the most attractive words in modern life. We praise people who leave stressful jobs, move to cheaper cities, travel alone, retire early, or design a life that is not controlled by other people’s expectations. In a society where many adults feel trapped by work, housing costs, family duties and social comparison, freedom sounds like fresh air. It suggests choice, dignity and the courage to live according to one’s own values.</p></div>
+<div class="card"><h2>When Someone Else Pays</h2><p>Yet freedom becomes questionable when its cost is quietly transferred to someone else. A person may say, “I am finally free,” while a partner is left to raise the children, manage the home, pay the bills and absorb the emotional labour. From the outside, the free person looks relaxed and wise. From inside the family, however, the same lifestyle may look like abandonment dressed up as philosophy.</p><p>This is the line between freedom and selfishness. Freedom means taking responsibility for your own life. Selfishness means enjoying your own life while making others carry the consequences of your choices.</p></div>
+<div class="card"><h2>Children Change the Moral Situation</h2><p>The difference is especially clear when children are involved. Adults may choose not to marry. They may choose not to have children. They may divorce if a marriage has truly broken down. These are personal decisions, and a humane society should respect them. But once a child is born, the moral situation changes. A child did not choose to enter the world, did not choose the parents, and cannot protect himself or herself from adult decisions. Parenthood is therefore not merely a lifestyle preference; it is a long-term responsibility.</p><p>Even after divorce, parental duty does not disappear. Divorce ends a marriage, but it does not end fatherhood or motherhood. A divorced parent still needs to provide financial support, emotional presence, guidance and practical help. To disappear into a comfortable new life while the other parent does all the daily work is not freedom. It is a refusal to face the weight of one’s own earlier choice.</p></div>
+<div class="card"><h2>Context Matters</h2><p>Of course, not every parent who lives apart from children is selfish. Some people work overseas to support their families. Some couples agree on a long-distance arrangement. Some retired parents have already raised their children and finally deserve rest. Context matters. We should not judge a whole life from a short video or a cheerful social-media post. Behind every public image, there may be private agreements, sacrifices and arrangements that outsiders cannot see.</p></div>
+<div class="card"><h2>Public Images, Public Values</h2><p>Still, public images shape public values. When influencers present a carefree life without mentioning the people who make that life possible, they teach a dangerous lesson: that maturity means escaping responsibility, and that happiness means thinking only about oneself. Young viewers may absorb the message that commitment is foolish, family is a burden, and the clever person is the one who leaves others to clean up the mess.</p></div>
+<div class="card"><h2>Honest Questions</h2><p>True freedom is more demanding than that. It requires honesty about costs. If I want to retire early, who will pay for my children’s education? If I want to live in another city, who will take my daughter to school, comfort her when she is ill, and listen when she is afraid? If I want peace and quiet, am I creating peace for my family, or merely exporting noise, stress and work to them?</p><p>A free person does not need to be a martyr. Parents also have the right to rest, to pursue interests, and to protect their mental health. A mother or father who never has personal space may become resentful and exhausted. Healthy freedom includes boundaries, negotiation and shared responsibility. The problem begins when one person’s boundary becomes another person’s burden without consent.</p></div>
+<div class="card"><h2>Freedom or Selfishness?</h2><p>In simple words, freedom asks, “How can I live well without harming those who depend on me?” Selfishness asks only, “How can I live well?” The first question is adult. The second is childish, even when spoken by a middle-aged man with money, experience and a camera.</p><p>Perhaps the real test is not whether someone travels, retires, moves north, or enjoys a slow life. The test is whether the people closest to him would describe him as responsible. Does his partner feel supported or abandoned? Does his child feel remembered or forgotten? Does his freedom make the family stronger, or does it merely make his own days easier?</p><p>We do not need to worship suffering, and we do not need to condemn pleasure. A good life should contain joy, rest and choice. But joy that depends on someone else’s silent sacrifice is not as beautiful as it looks. Freedom is precious precisely because it is not free of responsibility. It is the ability to choose one’s path while still honouring the promises and duties created along the way.</p><p>In the end, the line is clear: if your freedom requires another person to carry your share of life, it is no longer freedom. It is selfishness with better marketing.</p></div>
+<div class="card" id="vocab"><h2>Vocabulary</h2>
+<div class="vocab"><b>attractive</b> <button type="button" class="pronBtn pronWord" data-say="attractive" aria-label="Listen to the word attractive 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — pleasant or interesting and making people want something<br><span class="ex">Example: The idea of a slower life is attractive to many tired workers.</span> <button type="button" class="pronBtn pronExample" data-say="The idea of a slower life is attractive to many tired workers." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：吸引人的</span></div>
+<div class="vocab"><b>dignity</b> <button type="button" class="pronBtn pronWord" data-say="dignity" aria-label="Listen to the word dignity 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a sense of respect and value as a person<br><span class="ex">Example: Every worker deserves to be treated with dignity.</span> <button type="button" class="pronBtn pronExample" data-say="Every worker deserves to be treated with dignity." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：尊嚴</span></div>
+<div class="vocab"><b>trapped</b> <button type="button" class="pronBtn pronWord" data-say="trapped" aria-label="Listen to the word trapped 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — unable to escape from a difficult situation<br><span class="ex">Example: She felt trapped in a job that gave her no time for her family.</span> <button type="button" class="pronBtn pronExample" data-say="She felt trapped in a job that gave her no time for her family." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：受困的；無法擺脫的</span></div>
+<div class="vocab"><b>comparison</b> <button type="button" class="pronBtn pronWord" data-say="comparison" aria-label="Listen to the word comparison 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the act of comparing people or things<br><span class="ex">Example: Constant comparison on social media can make a good life feel inadequate.</span> <button type="button" class="pronBtn pronExample" data-say="Constant comparison on social media can make a good life feel inadequate." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：比較</span></div>
+<div class="vocab"><b>transferred</b> <button type="button" class="pronBtn pronWord" data-say="transferred" aria-label="Listen to the word transferred 聆聽單字">🔊 Listen 聆聽</button> <i>(verb)</i> — moved from one person or place to another<br><span class="ex">Example: The cost of his freedom was transferred to his partner.</span> <button type="button" class="pronBtn pronExample" data-say="The cost of his freedom was transferred to his partner." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：轉移了</span></div>
+<div class="vocab"><b>absorb</b> <button type="button" class="pronBtn pronWord" data-say="absorb" aria-label="Listen to the word absorb 聆聽單字">🔊 Listen 聆聽</button> <i>(verb)</i> — to take in or bear something, such as a cost or pressure<br><span class="ex">Example: Parents often absorb stress so that children can feel safe.</span> <button type="button" class="pronBtn pronExample" data-say="Parents often absorb stress so that children can feel safe." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：承擔；承受</span></div>
+<div class="vocab"><b>emotional labour</b> <button type="button" class="pronBtn pronWord" data-say="emotional labour" aria-label="Listen to the word emotional labour 聆聽單字">🔊 Listen 聆聽</button> <i>(noun phrase)</i> — the work of managing feelings and supporting others<br><span class="ex">Example: Remembering birthdays and calming conflicts is emotional labour.</span> <button type="button" class="pronBtn pronExample" data-say="Remembering birthdays and calming conflicts is emotional labour." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：情緒勞動</span></div>
+<div class="vocab"><b>abandonment</b> <button type="button" class="pronBtn pronWord" data-say="abandonment" aria-label="Listen to the word abandonment 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the act of leaving someone without care or support<br><span class="ex">Example: A child may experience a parent’s long absence as abandonment.</span> <button type="button" class="pronBtn pronExample" data-say="A child may experience a parent’s long absence as abandonment." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：遺棄；拋棄</span></div>
+<div class="vocab"><b>philosophy</b> <button type="button" class="pronBtn pronWord" data-say="philosophy" aria-label="Listen to the word philosophy 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a set of beliefs about how to live<br><span class="ex">Example: His philosophy of freedom ignored the needs of his family.</span> <button type="button" class="pronBtn pronExample" data-say="His philosophy of freedom ignored the needs of his family." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：人生哲學；信念</span></div>
+<div class="vocab"><b>consequences</b> <button type="button" class="pronBtn pronWord" data-say="consequences" aria-label="Listen to the word consequences 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — results that follow from an action or decision<br><span class="ex">Example: Adults should face the consequences of their choices.</span> <button type="button" class="pronBtn pronExample" data-say="Adults should face the consequences of their choices." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：後果；結果</span></div>
+<div class="vocab"><b>humane</b> <button type="button" class="pronBtn pronWord" data-say="humane" aria-label="Listen to the word humane 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — kind and respectful towards people<br><span class="ex">Example: A humane society protects children who cannot protect themselves.</span> <button type="button" class="pronBtn pronExample" data-say="A humane society protects children who cannot protect themselves." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：人道的；仁慈的</span></div>
+<div class="vocab"><b>merely</b> <button type="button" class="pronBtn pronWord" data-say="merely" aria-label="Listen to the word merely 聆聽單字">🔊 Listen 聆聽</button> <i>(adverb)</i> — only; simply and nothing more<br><span class="ex">Example: Parenthood is not merely a lifestyle choice.</span> <button type="button" class="pronBtn pronExample" data-say="Parenthood is not merely a lifestyle choice." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：僅僅；只不過</span></div>
+<div class="vocab"><b>preference</b> <button type="button" class="pronBtn pronWord" data-say="preference" aria-label="Listen to the word preference 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a choice or liking for one thing over another<br><span class="ex">Example: Choosing where to live is a personal preference.</span> <button type="button" class="pronBtn pronExample" data-say="Choosing where to live is a personal preference." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：偏好；選擇</span></div>
+<div class="vocab"><b>parental</b> <button type="button" class="pronBtn pronWord" data-say="parental" aria-label="Listen to the word parental 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — relating to being a parent<br><span class="ex">Example: Parental duty continues after divorce.</span> <button type="button" class="pronBtn pronExample" data-say="Parental duty continues after divorce." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：父母的；親職的</span></div>
+<div class="vocab"><b>guidance</b> <button type="button" class="pronBtn pronWord" data-say="guidance" aria-label="Listen to the word guidance 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — help and advice that shows someone what to do<br><span class="ex">Example: Teenagers still need guidance, even when they seem independent.</span> <button type="button" class="pronBtn pronExample" data-say="Teenagers still need guidance, even when they seem independent." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：指導；引導</span></div>
+<div class="vocab"><b>refusal</b> <button type="button" class="pronBtn pronWord" data-say="refusal" aria-label="Listen to the word refusal 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the act of saying no or not doing something<br><span class="ex">Example: His refusal to help placed all the work on his partner.</span> <button type="button" class="pronBtn pronExample" data-say="His refusal to help placed all the work on his partner." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：拒絕</span></div>
+<div class="vocab"><b>overseas</b> <button type="button" class="pronBtn pronWord" data-say="overseas" aria-label="Listen to the word overseas 聆聽單字">🔊 Listen 聆聽</button> <i>(adverb)</i> — in or to another country across the sea<br><span class="ex">Example: She works overseas and sends money home every month.</span> <button type="button" class="pronBtn pronExample" data-say="She works overseas and sends money home every month." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：在海外；往海外</span></div>
+<div class="vocab"><b>arrangement</b> <button type="button" class="pronBtn pronWord" data-say="arrangement" aria-label="Listen to the word arrangement 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a plan or agreement about how something will be done<br><span class="ex">Example: They made an arrangement to share childcare equally.</span> <button type="button" class="pronBtn pronExample" data-say="They made an arrangement to share childcare equally." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：安排；協議</span></div>
+<div class="vocab"><b>influencers</b> <button type="button" class="pronBtn pronWord" data-say="influencers" aria-label="Listen to the word influencers 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — people who affect others’ opinions through social media<br><span class="ex">Example: Influencers should be honest about who supports their lifestyle.</span> <button type="button" class="pronBtn pronExample" data-say="Influencers should be honest about who supports their lifestyle." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：網絡影響者；意見領袖</span></div>
+<div class="vocab"><b>carefree</b> <button type="button" class="pronBtn pronWord" data-say="carefree" aria-label="Listen to the word carefree 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — without worry or responsibility<br><span class="ex">Example: His carefree life depended on other people’s hard work.</span> <button type="button" class="pronBtn pronExample" data-say="His carefree life depended on other people’s hard work." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：無憂無慮的</span></div>
+<div class="vocab"><b>maturity</b> <button type="button" class="pronBtn pronWord" data-say="maturity" aria-label="Listen to the word maturity 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — the quality of behaving in an adult and responsible way<br><span class="ex">Example: Maturity means facing duty, not escaping it.</span> <button type="button" class="pronBtn pronExample" data-say="Maturity means facing duty, not escaping it." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：成熟</span></div>
+<div class="vocab"><b>commitment</b> <button type="button" class="pronBtn pronWord" data-say="commitment" aria-label="Listen to the word commitment 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a promise or responsibility that one accepts<br><span class="ex">Example: Marriage and parenthood both require commitment.</span> <button type="button" class="pronBtn pronExample" data-say="Marriage and parenthood both require commitment." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：承諾；承擔</span></div>
+<div class="vocab"><b>martyr</b> <button type="button" class="pronBtn pronWord" data-say="martyr" aria-label="Listen to the word martyr 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — a person who suffers greatly for a belief or for others<br><span class="ex">Example: A parent does not need to become a martyr to be responsible.</span> <button type="button" class="pronBtn pronExample" data-say="A parent does not need to become a martyr to be responsible." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：殉道者；自我犧牲者</span></div>
+<div class="vocab"><b>resentful</b> <button type="button" class="pronBtn pronWord" data-say="resentful" aria-label="Listen to the word resentful 聆聽單字">🔊 Listen 聆聽</button> <i>(adjective)</i> — feeling angry because of unfair treatment<br><span class="ex">Example: She became resentful after carrying every family duty alone.</span> <button type="button" class="pronBtn pronExample" data-say="She became resentful after carrying every family duty alone." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：心懷怨恨的</span></div>
+<div class="vocab"><b>boundaries</b> <button type="button" class="pronBtn pronWord" data-say="boundaries" aria-label="Listen to the word boundaries 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — limits that protect a person’s time, space or rights<br><span class="ex">Example: Healthy boundaries protect rest without harming others.</span> <button type="button" class="pronBtn pronExample" data-say="Healthy boundaries protect rest without harming others." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：界限</span></div>
+<div class="vocab"><b>negotiation</b> <button type="button" class="pronBtn pronWord" data-say="negotiation" aria-label="Listen to the word negotiation 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — discussion aimed at reaching an agreement<br><span class="ex">Example: Shared responsibility begins with honest negotiation.</span> <button type="button" class="pronBtn pronExample" data-say="Shared responsibility begins with honest negotiation." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：協商；商議</span></div>
+<div class="vocab"><b>consent</b> <button type="button" class="pronBtn pronWord" data-say="consent" aria-label="Listen to the word consent 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — permission or agreement<br><span class="ex">Example: One person’s freedom should not become another’s burden without consent.</span> <button type="button" class="pronBtn pronExample" data-say="One person’s freedom should not become another’s burden without consent." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：同意；許可</span></div>
+<div class="vocab"><b>condemn</b> <button type="button" class="pronBtn pronWord" data-say="condemn" aria-label="Listen to the word condemn 聆聽單字">🔊 Listen 聆聽</button> <i>(verb)</i> — to say strongly that something is wrong<br><span class="ex">Example: We can condemn selfishness without condemning pleasure.</span> <button type="button" class="pronBtn pronExample" data-say="We can condemn selfishness without condemning pleasure." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：譴責；責備</span></div>
+<div class="vocab"><b>honouring</b> <button type="button" class="pronBtn pronWord" data-say="honouring" aria-label="Listen to the word honouring 聆聽單字">🔊 Listen 聆聽</button> <i>(verb)</i> — respecting and keeping a promise or duty<br><span class="ex">Example: Honouring our duties is part of adult freedom.</span> <button type="button" class="pronBtn pronExample" data-say="Honouring our duties is part of adult freedom." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：履行；尊重</span></div>
+<div class="vocab"><b>marketing</b> <button type="button" class="pronBtn pronWord" data-say="marketing" aria-label="Listen to the word marketing 聆聽單字">🔊 Listen 聆聽</button> <i>(noun)</i> — presenting something in an attractive way to persuade people<br><span class="ex">Example: Calling selfishness freedom is only better marketing.</span> <button type="button" class="pronBtn pronExample" data-say="Calling selfishness freedom is only better marketing." aria-label="Listen to the example sentence 聆聽例句">🔊 Listen 聆聽</button><br><span class="cn">中文：包裝推銷；市場推廣</span></div>
+</div>
+<div class="card" id="reflect"><h2>Reflective Questions</h2>
+<div class="q"><p><b>1. Why does freedom sound attractive to many adults?</b></p><p><b>Suggested answer:</b> Many adults feel trapped by work, housing costs, family duties and social comparison. Freedom promises choice, dignity and the courage to live by one’s own values.</p></div>
+<div class="q"><p><b>2. When does freedom become selfishness?</b></p><p><b>Suggested answer:</b> Freedom becomes selfishness when one person enjoys an easier life by transferring the cost, work and emotional labour to someone else without fair agreement.</p></div>
+<div class="q"><p><b>3. Why does having a child change the moral situation?</b></p><p><b>Suggested answer:</b> A child did not choose to be born and cannot protect himself or herself from adult decisions. Parenthood is therefore a long-term responsibility, not merely a lifestyle preference.</p></div>
+<div class="q"><p><b>4. Why should we be careful before judging a parent who lives apart from children?</b></p><p><b>Suggested answer:</b> Context matters. The parent may work overseas for the family, the couple may have agreed on the arrangement, or the children may already be adults. A short video cannot show the whole private situation.</p></div>
+<div class="q"><p><b>5. How can parents protect personal space without becoming selfish?</b></p><p><b>Suggested answer:</b> They can set boundaries, negotiate honestly and share responsibility. Rest is a right, but one person’s boundary should not become another person’s burden without consent.</p></div>
+<div class="q"><p><b>6. What is the real test of responsible freedom?</b></p><p><b>Suggested answer:</b> The test is whether the partner feels supported rather than abandoned, whether the child feels remembered, and whether one person’s freedom strengthens the family instead of merely making his or her own days easier.</p></div>
+</div>
+<div class="card" id="translation"><h2>中文翻譯</h2><h3>自由與自私：界線在哪裡？</h3>
+<p>自由是現代生活中最吸引人的詞語之一。我們讚賞那些離開壓力沉重的工作、搬到生活成本較低的城市、獨自旅行、提早退休，或設計一種不受他人期望控制的生活的人。在一個許多成年人都感到被工作、住屋成本、家庭責任與社會比較困住的社會，自由聽起來像清新的空氣。它代表選擇、尊嚴，以及按照自己的價值觀生活的勇氣。</p>
+<p>然而，當自由的代價被悄悄轉移到別人身上時，自由便變得值得質疑。一個人可能說：「我終於自由了。」但與此同時，伴侶卻被留下來撫養子女、管理家庭、支付賬單，並承擔情緒勞動。從外面看，這個自由的人顯得輕鬆而明智；但從家庭內部看，同一種生活方式可能像被包裝成人生哲學的遺棄。</p>
+<p>這就是自由與自私之間的界線。自由是為自己的生活承擔責任；自私是享受自己的生活，同時讓別人承擔自己選擇的後果。</p>
+<p>當事情涉及子女時，差別尤其清楚。成年人可以選擇不結婚，可以選擇不生育，也可以在婚姻真正破裂時離婚。這些都是個人決定，一個仁慈的社會應該尊重這些決定。但是，孩子一旦出生，道德情況便改變了。孩子沒有選擇來到這個世界，沒有選擇父母，也無法保護自己免受成年人決定的影響。因此，為人父母不只是一種生活方式的偏好，而是一項長期的責任。</p>
+<p>即使離婚之後，父母的責任也不會消失。離婚結束的是婚姻，而不是父親或母親的身分。離婚後的父母仍然需要提供經濟支持、情感陪伴、指導與實際幫助。消失在舒適的新生活中，讓另一方承擔所有日常工作，並不是自由，而是拒絕面對自己早前選擇的重量。</p>
+<p>當然，並非每位與子女分開生活的父母都是自私的。有些人為了供養家庭而在海外工作；有些伴侶同意異地生活的安排；有些退休父母已經撫養子女長大，終於值得休息。背景很重要。我們不應該憑一段短片或一則愉快的社交媒體帖文，判斷一個人的一生。在每個公開形象背後，可能都有外人看不見的私人協議、犧牲與安排。</p>
+<p>儘管如此，公開形象會塑造社會價值。當網絡影響者展示無憂無慮的生活，卻不提及那些使這種生活成為可能的人，他們便傳遞了一個危險的訊息：成熟就是逃避責任，快樂就是只想到自己。年輕觀眾可能吸收這種想法，認為承諾是愚蠢的，家庭是負擔，而聰明的人就是讓別人收拾殘局的人。</p>
+<p>真正的自由比這要求更高。它要求我們誠實面對代價。如果我想提早退休，誰來支付子女的教育費用？如果我想住在另一個城市，誰來送女兒上學，在她生病時安慰她，在她害怕時聆聽她？如果我想要安靜，我是在為家人創造安靜，還是僅僅把噪音、壓力與工作輸出給他們？</p>
+<p>自由的人不需要成為自我犧牲者。父母也有休息、追求興趣和保護心理健康的權利。從來沒有個人空間的母親或父親，可能變得心懷怨恨和精疲力竭。健康的自由包括界限、協商與共同承擔責任。問題在於，一個人的界限在未經同意的情況下，變成了另一個人的負擔。</p>
+<p>簡單來說，自由會問：「我如何在不傷害依賴我的人的情況下，好好生活？」自私只會問：「我如何好好生活？」第一個問題是成年人的問題；第二個問題是孩子氣的，即使說這話的是一名擁有金錢、經驗和攝影機的中年男子。</p>
+<p>也許真正的考驗，不在於一個人是否旅行、退休、北上或享受慢活，而在於最接近他的人會否認為他有責任感。他的伴侶感到被支持，還是被遺棄？他的孩子感到被記掛，還是被遺忘？他的自由使家庭更強大，還是僅僅使自己的日子更容易？</p>
+<p>我們不需要崇拜痛苦，也不需要譴責享樂。美好的人生應該包含喜悅、休息與選擇。但是，依賴別人默默犧牲的喜悅，並不像表面看來那麼美好。自由之所以珍貴，正是因為它並非沒有責任。自由是選擇自己道路的能力，同時履行沿途產生的承諾與責任。</p>
+<p>歸根究底，界線十分清楚：如果你的自由需要另一個人承擔你應負的那一份生活，那便不再是自由，而是包裝得更好的自私。</p>
+</div>
+<footer>English Study · Topic 21 · Private use only 只供私人使用 🌸</footer>
+</div>
+<style>
+#aiVoiceBar{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:9999;display:flex;gap:6px;align-items:center;background:#fff;border:1.5px solid #f0c9da;border-radius:22px;padding:8px 10px;box-shadow:0 8px 28px rgba(190,90,130,.28);font:600 13px "Segoe UI",Arial,"Noto Sans TC",sans-serif;color:#593e50;max-width:97vw;flex-wrap:wrap;justify-content:center}
+#aiVoiceBar button{border:0;background:#fdeef5;color:#a45f7d;border-radius:999px;padding:6px 11px;font:inherit;cursor:pointer;min-height:36px}
+#aiVoiceBar button.on{background:#d77da3;color:#fff}
+#aiVoiceBar select{border:1px solid #f0c9da;border-radius:999px;padding:5px 7px;font:inherit;color:#593e50;background:#fff;max-width:150px;min-height:36px}
+#aiVoiceBar .lbl{color:#a45f7d}
+#aiVoiceBar .grp{display:inline-flex;gap:4px;align-items:center}
+#aiVoiceBar input[type=range]{width:110px;accent-color:#d77da3}
+#aiRateVal{min-width:44px;text-align:center;color:#a45f7d}
+.aiReading{background:#fdeef5!important;border-radius:8px;box-shadow:0 0 0 6px #fdeef5}
+.aiTap{cursor:pointer}
+</style>
+<div id="aiVoiceBar" role="region" aria-label="AI voice reader">
+<span class="lbl">🎧 AI朗讀（點按任何一段即由該段開始）</span>
+<span class="grp"><button type="button" data-accent="en-GB">🇬🇧 UK</button><select id="voiceGB" aria-label="UK voice 英式語音"></select><button type="button" data-preview="en-GB">試聽</button></span>
+<span class="grp"><button type="button" data-accent="en-US">🇺🇸 US</button><select id="voiceUS" aria-label="US voice 美式語音"></select><button type="button" data-preview="en-US">試聽</button></span>
+<button type="button" id="aiPlay">▶ 朗讀</button>
+<button type="button" id="aiPause" aria-label="Pause 暫停">⏸</button>
+<button type="button" id="aiStop" aria-label="Stop 停止">⏹</button>
+<span class="grp"><label for="aiRate">速度</label><button type="button" id="aiRateDown" aria-label="降低朗讀速度">−</button><input type="range" id="aiRate" min="0.50" max="1.50" step="0.05" value="0.85" aria-label="朗讀速度"><button type="button" id="aiRateUp" aria-label="提高朗讀速度">＋</button><output id="aiRateVal" for="aiRate">0.85×</output></span>
+</div>
+<script>
+(function(){
+var bar=document.getElementById('aiVoiceBar');
+var sels={'en-GB':document.getElementById('voiceGB'),'en-US':document.getElementById('voiceUS')};
+var accent='en-GB';
+try{var savedAccent=localStorage.getItem('aiAccent-englishStudy');if(savedAccent==='en-GB'||savedAccent==='en-US')accent=savedAccent;}catch(e){}
+var rateInput=document.getElementById('aiRate'),rateVal=document.getElementById('aiRateVal');
+try{var savedRate=parseFloat(localStorage.getItem('aiVoiceRate-englishStudy'));if(savedRate>=0.5&&savedRate<=1.5)rateInput.value=savedRate;}catch(e){}
+function rate(){return parseFloat(rateInput.value);}
+function showRate(){rateVal.textContent=rate().toFixed(2)+'×';}
+showRate();
+function voicesFor(l){var vs=speechSynthesis.getVoices();
+var out=vs.filter(function(v){return (v.lang||'').toLowerCase().indexOf(l.toLowerCase())===0;});
+if(!out.length)out=vs.filter(function(v){return (v.lang||'').toLowerCase().indexOf('en')===0;});
+return out;}
+function fillVoices(){['en-GB','en-US'].forEach(function(l){var sel=sels[l],vs=voicesFor(l);sel.innerHTML='';
+if(!vs.length){var o=document.createElement('option');o.textContent='（沒有此語音）';sel.appendChild(o);return;}
+vs.forEach(function(v){var o=document.createElement('option');o.value=v.name;o.textContent=v.name.replace(/Microsoft |Google |Apple /g,'')+(v.default?' ★':'');sel.appendChild(o);});
+try{var saved=localStorage.getItem('aiVoice-'+l);if(saved&&vs.some(function(v){return v.name===saved;}))sel.value=saved;}catch(e){}});}
+function pickVoice(l){var vs=speechSynthesis.getVoices(),name=sels[l].value;
+for(var i=0;i<vs.length;i++){if(vs[i].name===name)return vs[i];}
+var f=voicesFor(l);return f.length?f[0]:null;}
+['en-GB','en-US'].forEach(function(l){sels[l].onchange=function(){try{localStorage.setItem('aiVoice-'+l,sels[l].value);}catch(e){}};});
+function setAccent(l){accent=l;try{localStorage.setItem('aiAccent-englishStudy',l);}catch(e){}
+bar.querySelectorAll('button[data-accent]').forEach(function(b){b.classList.toggle('on',b.dataset.accent===l);});}
+bar.querySelectorAll('button[data-accent]').forEach(function(b){b.onclick=function(){setAccent(b.dataset.accent);};});
+setAccent(accent);
+var playing=false,readEls=[],readPos=0,token=0,pronToken=0;
+function clearHi(){document.querySelectorAll('.aiReading').forEach(function(e){e.classList.remove('aiReading');});}
+function clearPronHi(){document.querySelectorAll('.pronSpeaking').forEach(function(e){e.classList.remove('pronSpeaking');});}
+function setPlayLabel(){document.getElementById('aiPlay').textContent=playing?'🔊 朗讀中':'▶ 朗讀';}
+function speak(text,l,onDone){var u=new SpeechSynthesisUtterance(text);u.lang=l;
+var v=pickVoice(l);if(v)u.voice=v;u.rate=rate();
+if(onDone){u.onend=onDone;u.onerror=onDone;}
+speechSynthesis.speak(u);return u;}
+bar.querySelectorAll('button[data-preview]').forEach(function(b){b.onclick=function(){
+if(!('speechSynthesis' in window)){alert('This browser does not support voice reading.');return;}
+setAccent(b.dataset.preview);playing=false;token++;speechSynthesis.cancel();clearHi();clearPronHi();setPlayLabel();
+var sample=b.dataset.preview==='en-GB'?'Hello Michelle, this is a British voice.':'Hello Michelle, this is an American voice.';
+speak(sample,b.dataset.preview,null);};});
+function collectEls(){readEls=[];
+document.querySelectorAll('h1,h2,p').forEach(function(e){
+if(bar.contains(e))return;
+if(e.classList&&(e.classList.contains('cn')||e.classList.contains('meta')||e.classList.contains('kicker')))return;
+var t=(e.innerText||'').trim();if(!t)return;
+e.classList.add('aiTap');readEls.push(e);});}
+function speakEl(){if(readPos>=readEls.length){playing=false;clearHi();setPlayLabel();return;}
+var el=readEls[readPos],my=++token;
+clearHi();el.classList.add('aiReading');
+el.scrollIntoView({block:'center',behavior:'smooth'});
+speak((el.innerText||'').trim(),accent,function(){if(my!==token||!playing)return;readPos++;speakEl();});}
+function startFrom(el){collectEls();var i=readEls.indexOf(el);if(i<0)return;
+speechSynthesis.cancel();clearPronHi();readPos=i;playing=true;setPlayLabel();speakEl();}
+document.addEventListener('click',function(ev){
+if(ev.target.closest('button,select,input,a'))return;
+var el=ev.target.closest('h1,h2,p');
+if(!el||bar.contains(el))return;startFrom(el);});
+document.getElementById('aiPlay').onclick=function(){
+if(!('speechSynthesis' in window)){alert('This browser does not support voice reading.');return;}
+if(speechSynthesis.paused){speechSynthesis.resume();playing=true;setPlayLabel();return;}
+collectEls();if(readPos>=readEls.length)readPos=0;
+speechSynthesis.cancel();clearPronHi();playing=true;setPlayLabel();speakEl();};
+document.getElementById('aiPause').onclick=function(){if(speechSynthesis.speaking&&!speechSynthesis.paused)speechSynthesis.pause();};
+document.getElementById('aiStop').onclick=function(){playing=false;token++;pronToken++;speechSynthesis.cancel();readPos=0;clearHi();clearPronHi();setPlayLabel();};
+var rateTimer=null;
+function applyRate(value){value=Math.max(0.5,Math.min(1.5,Math.round(value*20)/20));
+rateInput.value=value;showRate();
+try{localStorage.setItem('aiVoiceRate-englishStudy',String(value));}catch(e){}
+if(playing&&!speechSynthesis.paused){clearTimeout(rateTimer);
+rateTimer=setTimeout(function(){if(!playing)return;token++;speechSynthesis.cancel();speakEl();},250);}}
+rateInput.addEventListener('input',function(){applyRate(rate());});
+document.getElementById('aiRateDown').onclick=function(){applyRate(rate()-0.05);};
+document.getElementById('aiRateUp').onclick=function(){applyRate(rate()+0.05);};
+document.querySelectorAll('.pronBtn').forEach(function(btn){
+btn.addEventListener('click',function(ev){
+ev.preventDefault();ev.stopPropagation();
+if(!('speechSynthesis' in window)){alert('This browser does not support voice reading.');return;}
+var text=btn.getAttribute('data-say')||'';if(!text)return;
+playing=false;token++;speechSynthesis.cancel();clearHi();clearPronHi();setPlayLabel();
+var my=++pronToken,box=btn.closest('.vocab');
+btn.classList.add('pronSpeaking');if(box)box.classList.add('pronSpeaking');
+speak(text,accent,function(){if(my===pronToken)clearPronHi();});
+});});
+if('speechSynthesis' in window){fillVoices();speechSynthesis.onvoiceschanged=fillVoices;collectEls();}
+})();
+</script>
+<!-- /AI VOICE READER -->
+</body></html>
